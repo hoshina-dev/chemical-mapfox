@@ -21,6 +21,7 @@ import { grantedScopes } from "@/lib/oauth/scopes";
 import type { McpActor } from "@/lib/oauth/store";
 import {
   createSampleType,
+  getSampleType,
   getTemplate,
   getTicket,
   listSampleTypes,
@@ -66,7 +67,9 @@ them; ask the user to test them on the method's builder page. To edit a
 method, get_template, change it, and pass the result back with its templateId:
 experiments already requested keep their own copy. publish stays false unless
 the user asks to show it on the catalogue; set_catalogue_visibility shows or
-hides it later. The report form (blank PDF + results table) is set up on the site.
+hides it later. Experiment-manager refuses to show a method until its sample has
+a blank report form and a row for the method in the report's results table
+(list_templates' inReport); both are set up on the site's report page.
 
 How-to guides for this site are available through list_docs and read_doc.
 Read the relevant one before explaining a page or workflow to the user, and
@@ -375,20 +378,28 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     {
       title: "List templates",
       description:
-        "Methods already onboarded for one sample. Pass templateId to onboard_template to revise one instead of creating another.",
+        "Methods already onboarded for one sample. inReport: the sample's report prints a row for it, so it can be shown on the catalogue. Pass templateId to onboard_template to revise one instead of creating another.",
       inputSchema: sampleIdShape,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    audited("list_templates", async ({ sampleId }) =>
-      ok(
-        (await listTemplates(actor.userId, sampleId)).map((t) => ({
+    audited("list_templates", async ({ sampleId }) => {
+      const [templates, sample] = await Promise.all([
+        listTemplates(actor.userId, sampleId),
+        getSampleType(actor.userId, sampleId),
+      ]);
+      const reported = new Set(
+        sample.reportForm?.sections.filter((s) => s.rows.length > 0).map((s) => s.template),
+      );
+      return ok(
+        templates.map((t) => ({
           templateId: t.id,
           title: t.name,
           description: t.description,
           visible: t.isVisibleOnWeb,
+          inReport: reported.has(t.id),
         })),
-      ),
-    ),
+      );
+    }),
   );
 
   server.registerTool(
@@ -464,7 +475,9 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
           publish: z
             .boolean()
             .optional()
-            .describe("Default false. Also shows the sample and the method on the catalogue."),
+            .describe(
+              "Default false. Also shows the sample and the method on the catalogue; a new method has no report row yet, so this is refused with a warning.",
+            ),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       },
@@ -476,7 +489,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
       {
         title: "Show or hide on the catalogue",
         description:
-          "Show or hide a sample, or one method under it (pass templateId), on the public catalogue. A method only shows when its sample is visible too.",
+          "Show or hide a sample, or one method under it (pass templateId), on the public catalogue. A method only shows when its sample is visible too, and can only be shown once list_templates reports it inReport.",
         inputSchema: {
           ...sampleIdShape,
           templateId: z.string().optional().describe("Method id from list_templates. Omit to toggle the whole sample."),

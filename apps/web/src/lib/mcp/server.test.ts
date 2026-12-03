@@ -14,6 +14,7 @@ vi.mock("@/lib/experiment-manager/client", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/experiment-manager/client")>()),
   getTicket: vi.fn(),
   getTemplate: vi.fn(),
+  getSampleType: vi.fn(),
   listSampleTypes: vi.fn(),
   listTemplates: vi.fn(),
   createSampleType: vi.fn(),
@@ -50,9 +51,13 @@ import {
 import { logger } from "@/lib/log/logger";
 import type { McpActor } from "@/lib/oauth/store";
 import {
+  getSampleType,
   getTemplate,
   getTicket,
+  listTemplates,
   ExperimentManagerError,
+  type ExperimentTemplate as StoredTemplate,
+  type SampleType,
   type Ticket,
 } from "@/lib/experiment-manager/client";
 import { recordLabValues } from "@/lib/staff/labValues";
@@ -671,6 +676,52 @@ describe("get_report_download_url", () => {
 });
 
 describe("template tools", () => {
+  it("lists a sample's methods with whether its report prints a row for each", async () => {
+    const stored = (id: string): StoredTemplate => ({
+      id,
+      sampleTypeId: "s1",
+      name: `Method ${id}`,
+      description: null,
+      isVisibleOnWeb: false,
+      displayOrder: 1,
+      createdAt: "",
+      updatedAt: "",
+      template: {},
+    });
+    vi.mocked(listTemplates).mockResolvedValue([stored("t1"), stored("t2"), stored("t3")]);
+    vi.mocked(getSampleType).mockResolvedValue({
+      id: "s1",
+      reportForm: {
+        sections: [
+          { template: "t1", rows: [{ result: "mean_ph" }] },
+          { template: "t2", rows: [] },
+        ],
+      },
+    } as unknown as SampleType);
+
+    const rows = parseOk(await call("list_templates", { sampleId: "s1" })) as unknown as {
+      templateId: string;
+      inReport: boolean;
+    }[];
+    expect(rows.map((r) => [r.templateId, r.inReport])).toEqual([
+      ["t1", true],
+      ["t2", false],
+      ["t3", false],
+    ]);
+  });
+
+  it("marks no method inReport while the sample has no report form", async () => {
+    vi.mocked(listTemplates).mockResolvedValue([
+      { id: "t1", name: "pH", description: null, isVisibleOnWeb: false } as StoredTemplate,
+    ]);
+    vi.mocked(getSampleType).mockResolvedValue({ id: "s1", reportForm: null } as SampleType);
+
+    const rows = parseOk(await call("list_templates", { sampleId: "s1" })) as unknown as {
+      inReport: boolean;
+    }[];
+    expect(rows[0]?.inReport).toBe(false);
+  });
+
   it("returns a template's forms and formulas without stored results", async () => {
     vi.mocked(getTemplate).mockResolvedValue({
       id: "t1",

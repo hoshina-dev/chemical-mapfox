@@ -149,7 +149,7 @@ else. Design: [`docs/sessions.md`](docs/sessions.md).
 Staff can drive the lab workflow from Claude or ChatGPT through a remote MCP
 server at `/api/mcp`, protected by a built-in OAuth 2.1 server (`/oauth/*`,
 tokens hashed in Redis, revoked with sessions). Staff lifecycle logic lives in
-`apps/web/src/lib/staff/workflow.ts` and is shared by the server actions and
+`apps/web/src/lib/staff/` (`lifecycle.ts`, `labValues.ts`, `onboarding.ts`) and is shared by the server actions and
 the MCP tools — change it there, not in the actions. Design, tools and local
 testing: [`docs/mcp.md`](docs/mcp.md).
 

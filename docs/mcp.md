@@ -86,7 +86,12 @@ and a reason.
 | `list_experiments` | tickets, filter by status / text |
 | `get_experiment` | ticket, requester, intake answers, live lab values, stored calculations, and report status |
 | `get_report_download_url` | staff download link for a published report |
-| `list_samples` / `list_templates` / `get_template` | catalogue and method forms or formulas |
+| `list_samples` / `list_templates` / `get_template` | catalogue and method forms or formulas; `inReport` marks a method the report prints a row for |
+| `check_in_sample` / `start_experiment` | REQUESTED → RECEIVED; one method PENDING → IN_PROGRESS |
+| `record_lab_values` | lab-form values of a started method, validated, all-or-nothing, live in the editor |
+| `cancel_ticket` | cancel an open ticket with a reason |
+| `create_sample` / `onboard_template` | create or revise a method; formulas are checked, not run |
+| `set_catalogue_visibility` | show or hide a sample or method; experiment-manager refuses a method without a report row |
 | `list_docs` / `read_doc` | the site's staff and client guides, plus a question-type reference |
 
 The docs tools (`lib/mcp/docs.ts`) render the same `docs.staff.*` /
