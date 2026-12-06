@@ -106,7 +106,8 @@
       "scopes": {
         "read": "View",
         "experimentsWrite": "Run experiments",
-        "templatesWrite": "Onboard methods"
+        "templatesWrite": "Onboard methods",
+        "templatesCreate": "Create methods only"
       },
       "disconnect": "Disconnect",
       "confirm": "Disconnect {client}? It will no longer be able to act as you.",
@@ -272,7 +273,8 @@
       "chooseWrite": "Choose what else it may do. Untick anything you want to keep read-only.",
       "scope": {
         "experimentsWrite": "Run experiments (check in samples, start methods, record lab values and cancel tickets)",
-        "templatesWrite": "Onboard methods: create and edit samples and methods, and show or hide them on the catalogue"
+        "templatesWrite": "Manage methods: create or revise methods and change catalogue visibility",
+        "templatesCreate": "Create hidden samples and methods"
       },
       "redirectNote": "After you allow access you'll be sent back to {host}.",
       "revokeNote": "You can disconnect it at any time in Settings → Connected apps.",
@@ -993,6 +995,19 @@
     "removedFromReportBody": "{fields}. This method no longer has them; add other results to the report table if needed."
   },
   "docs": {
+    "mcpDishRuns": {
+      "title": "Author a dish run from a spreadsheet",
+      "summary": "Use a dish run for repeat measurements with a tolerance and an average for the report.",
+      "steps": [
+        "Identify the input cells, calculation columns, tolerance, units, and reporting precision. Keep workbook rows as trial values. Do not set real measurements as form defaults.",
+        "Use one lab repeatable group. Give each entered column its own question ID, including a dish or container ID when the worksheet records one. The group's numbered rows are positions and do not store a dish's identifier. Set the group count to at least maxDishes and set dishRun.group to the group ID. Start with two measurements and follow the method's repeat policy for additional dishes.",
+        "Put per-dish arithmetic in dishRun.calculations. An expression uses bare measurement IDs, earlier dish calculation names, numbers, +, -, *, / and parentheses. For a workbook ROUND in a per-dish formula, put the number of decimal places in rules.decimals and use the underlying arithmetic as the expression. Use the sample mass directly as a denominator when it is equivalent to a difference of masses. The compiler can guard a bare divisor against zero.",
+        "Put the per-dish value to compare in rules.target. Supply an absolute limit in the value’s units and decimals for the comparison precision. The limit is inclusive. For a percentage already on the 0–100 scale, a tolerance stated in percentage points uses the same numeric scale.",
+        "Put the per-dish value to average in finals. Leave the top-level calculations empty when all calculations come from the dish run. The server generates the measurement series, accepted_pair and one final_<target> for each reported average. The final averages the underlying per-dish values, then rounds to the matching rule’s precision. It stays empty until an accepted pair exists."
+      ],
+      "example": "Example template for a mass-loss method. Dishes agree when their losses differ by no more than 0.05 g at two decimal places. The report variable is final_loss.",
+      "readBack": "Read the saved method with get_template and confirm the generated pair and final calculation names. Cite the workbook cells used and the expected results from known readings. Onboarding checks structure and references. Run the formulas against worksheet values in the builder’s Live preview to validate the measurements and the tolerance boundary."
+    },
     "layout": {
       "description": "How to run experiments in Harper Analytics — staff guides and the form component reference.",
       "navAriaLabel": "Staff documentation",

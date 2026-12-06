@@ -5,15 +5,16 @@ import { formatScope, grantedScopes, parseRequestedScope } from "./scopes";
 const ALL = ["experiments:read", "experiments:write", "templates:write"];
 
 describe("parseRequestedScope", () => {
-  it("treats no scope and the legacy scope as everything", () => {
-    expect(parseRequestedScope(undefined)).toEqual(ALL);
-    expect(parseRequestedScope("  ")).toEqual(ALL);
+  it("offers create-only on new consent and preserves legacy full grants", () => {
+    expect(parseRequestedScope(undefined)).toEqual([...ALL, "templates:create"]);
+    expect(parseRequestedScope("  ")).toEqual([...ALL, "templates:create"]);
     expect(parseRequestedScope("staff")).toEqual(ALL);
     expect(parseRequestedScope("experiments:read staff")).toEqual(ALL);
   });
 
   it("always includes read and returns canonical order", () => {
     expect(parseRequestedScope("templates:write")).toEqual(["experiments:read", "templates:write"]);
+    expect(parseRequestedScope("templates:create")).toEqual(["experiments:read", "templates:create"]);
     expect(parseRequestedScope("templates:write experiments:read templates:write")).toEqual([
       "experiments:read",
       "templates:write",

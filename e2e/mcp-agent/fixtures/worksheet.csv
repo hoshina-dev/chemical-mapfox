@@ -1,0 +1,6 @@
+Worksheet: Wilgoć cakowita-Wtr (synthetic QA fixture)
+,Sample code,Dish ID,Empty dish and lid mass (g),Sample mass (g),Dish and sample before drying (g),Dish and sample after drying (g),Dish and sample after control drying (g),Dish moisture % (Wtrx),Repeatability (Precyzja),Mean moisture % (Wtr),Analysis date,Analyst,Equipment,Standard
+1,QA-01,1,210.01,100,310.01,301.56,301.51,8.5,OK,8.4,2026-12-01,QA,QA-SCALE,PN-ISO 589:2006 met. B1
+,QA-01,2,211.17,100,311.17,302.93,302.87,8.3,,,,,,PN-G-04611:2020-06 pkt. 4.4.3
+2,QA-02,1,220.4,100,320.4,307.18,307.1,13.3,OK,13.2,2026-12-01,QA,QA-SCALE,PN-ISO 589:2006 met. B1
+,QA-02,2,219.9,100,319.9,306.92,306.8,13.1,,,,,,PN-G-04611:2020-06 pkt. 4.4.3

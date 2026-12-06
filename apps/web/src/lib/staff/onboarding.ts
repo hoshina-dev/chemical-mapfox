@@ -4,6 +4,7 @@ import type { ExperimentTemplate } from "@repo/forms";
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/app/actions/onboarding";
+import { compileDishCalculations } from "@/lib/builder";
 import { onboardingPath, sampleOnboardingPath } from "@/lib/internal/routes";
 import { logHandledError } from "@/lib/log/handled";
 import {
@@ -117,6 +118,17 @@ export async function onboardTemplate(
       ]),
     ),
   };
+  const dish = compileDishCalculations(
+    template.labForm,
+    Object.keys(template.calculations),
+  );
+  if (dish.issues.length > 0) {
+    return {
+      success: false,
+      error: [...dish.issues, "See read_doc with id staff/dish-runs."].join("\n"),
+    };
+  }
+  template.calculations = { ...template.calculations, ...dish.generated };
   const issues = inspectFormulas(template);
   if (issues.length > 0) {
     return {

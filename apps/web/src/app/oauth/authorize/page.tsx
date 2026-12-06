@@ -32,6 +32,7 @@ export const dynamic = "force-dynamic";
 const SCOPE_LABEL = {
   "experiments:write": "scope.experimentsWrite",
   "templates:write": "scope.templatesWrite",
+  "templates:create": "scope.templatesCreate",
 } as const;
 
 function Shell({ children }: { children: React.ReactNode }) {

@@ -4,17 +4,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
   AnswerValue,
-  answerFieldIds,
   ExperimentTemplate,
-  FormAnswers,
-  type Question,
 } from "@repo/forms";
 import { z } from "zod";
 
 import type { ActionResult } from "@/app/actions/onboarding";
-import { readTemplate, readValues } from "@/lib/collab/room";
 import { statusMeta } from "@/lib/experiment/tickets";
-import { getExperimentWorkspace, listExperimentsForStaff } from "@/lib/internal/experiments";
+import { listExperimentsForStaff } from "@/lib/internal/experiments";
 import { experimentReportDownloadPath } from "@/lib/internal/routes";
 import { logger } from "@/lib/log/logger";
 import { grantedScopes } from "@/lib/oauth/scopes";
@@ -28,13 +24,14 @@ import {
   listTemplates,
   experimentManagerMessage,
 } from "@/lib/experiment-manager/client";
-import { collabRoomId, templateToLoaded } from "@/lib/experiment-manager/mappers";
+import { templateToLoaded } from "@/lib/experiment-manager/mappers";
 import { FORMULA_GUIDE } from "@/lib/staff/formulas";
 import { recordLabValues } from "@/lib/staff/labValues";
 import { checkIn, close, start } from "@/lib/staff/lifecycle";
 import { onboardTemplate, refreshOnboarding, setCatalogueVisibility } from "@/lib/staff/onboarding";
 
 import { listDocs, readDoc } from "./docs";
+import { experimentDataFilename, readExperimentData } from "./experiment-data";
 
 const STATUSES = ["REQUESTED", "RECEIVED", "IN_PROGRESS", "COMPLETED", "CLOSED", "CANCELLED"] as const;
 
@@ -44,13 +41,14 @@ experiment per requested method. Tickets move through REQUESTED (waiting for the
 sample) → RECEIVED (sample checked in) → IN_PROGRESS (methods started) →
 COMPLETED (every method finished) → CLOSED, or CANCELLED. Each experiment is
 PENDING → IN_PROGRESS → FINISHED.
-Use list_experiments to find a ticket and get_experiment to read it (its
-experiments and the lab form of one) before recording values. Every write acts
-as the signed-in staff member. Confirm with the user before calling cancel_ticket
-and provide their reason.
+Use list_experiments and follow nextOffset until null to page through history.
+Use get_experiment for a ticket and one method's frozen form, values and results.
+Use export_experiment_data for a JSON file of one method or the whole ticket.
+Every write acts as the signed-in staff member. When cancel_ticket is available,
+confirm with the user before calling it and provide their reason.
 
-You never run calculations. A staff member finishes each experiment in the
-browser, which runs its formulas. Publishing the first report there closes the ticket.
+Staff run experiment calculations when finishing a method in the browser.
+Publishing the first report there closes the ticket.
 
 record_lab_values takes labForm question ids as keys. Match each value's JSON type
 to its question: numbers as numbers (not strings), select/radio as the option
@@ -59,13 +57,17 @@ YYYY-MM-DD, time HH:mm, datetime YYYY-MM-DDTHH:mm, boolean true/false. A
 repeatable group's child id takes an array with one entry per repetition.
 Required fields are only enforced when the experiment is finished.
 
-Onboarding a method from a spreadsheet the user gives you (you read the file;
-this server cannot): list_samples and list_templates first, get_template to
-revise. Question ids are unique snake_case across both forms. onboard_template
-creates the sample when the name is new and checks formulas without running
-them; ask the user to test them on the method's builder page. To edit a
-method, get_template, change it, and pass the result back with its templateId:
-experiments already requested keep their own copy. publish stays false unless
+Onboarding a method from a spreadsheet: inspect the file with your own tools.
+Read staff/onboarding and list_samples, then list_templates for the intended
+specimen. Prefer the exact local catalogue name and its sampleId over an English
+translation or a generic near match. Clarify if multiple specimens still fit.
+Question ids are unique snake_case across both forms. For paired readings with
+a repeatability limit and a reported average, read staff/dish-runs. Author
+labForm.dishRun, and let onboard_template generate the accepted pair and report
+formulas. Read the saved method back using get_template. Formulas are checked
+without running them, and staff can test them in the builder's Live preview.
+To revise a method when your grant allows it, get_template, change it and send
+its templateId. Experiments already requested keep their own copy. publish stays false unless
 the user asks to show it on the catalogue; set_catalogue_visibility shows or
 hides it later. Experiment-manager refuses to show a method until its sample has
 a blank report form and a row for the method in the report's results table
@@ -80,16 +82,6 @@ Tools you don't see were not granted when the user connected. To change that,
 they disconnect the app in Settings → Connected apps and connect again.
 
 ${FORMULA_GUIDE}`;
-
-const NEXT_STEP: Record<(typeof STATUSES)[number], string> = {
-  REQUESTED: "Waiting for the sample. Use check_in_sample once it arrives.",
-  RECEIVED: "Sample checked in. Use start_experiment for each method.",
-  IN_PROGRESS:
-    "Record measurements with record_lab_values on started experiments. Staff finish each one in the browser.",
-  COMPLETED: "Every method is finished. Publish the report in the browser to close the ticket.",
-  CLOSED: "Closed. get_report_download_url gives the report once it is published.",
-  CANCELLED: "Cancelled. Nothing more to do.",
-};
 
 const contextIdShape = {
   contextId: z.string().min(1).describe("Ticket id (from list_experiments)."),
@@ -113,14 +105,10 @@ function fromAction<T>(result: ActionResult<T>, describe: (data: T) => unknown):
   return result.success ? ok(describe(result.data)) : fail(result.error);
 }
 
-function pickAnswers(questions: Question[], values: FormAnswers): FormAnswers {
-  const ids = answerFieldIds(questions);
-  return Object.fromEntries(Object.entries(values).filter(([id]) => ids.has(id)));
-}
-
 export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
   // Tools outside the grant are not registered, so the assistant never sees them.
   const scopes = grantedScopes(actor.scope);
+  const canManageTemplates = scopes.has("templates:write");
   const server = new McpServer(
     { name: "chemfox-lab", version: "1.0.0" },
     { instructions: INSTRUCTIONS },
@@ -157,7 +145,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     {
       title: "List experiments",
       description:
-        "List lab tickets, most recently updated first. Filter by status and/or a text query matched against the title, requester and ticket id.",
+        "List lab tickets, most recently updated first. Filter by status and/or a text query matched against the title, requester and ticket id. Use nextOffset for the next page, even when a search returns an empty page.",
       inputSchema: {
         status: z.enum(STATUSES).optional(),
         query: z
@@ -167,25 +155,32 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
             "Case-insensitive substring of the ticket title, requester name/email or ticket id. Intake answers aren't searched.",
           ),
         limit: z.number().int().min(1).max(100).optional().describe("Default 25."),
+        offset: z.number().int().nonnegative().optional().describe("Pass nextOffset from the previous page with the same filters."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    audited("list_experiments", async ({ status, query, limit }) => {
-      const { tickets, enrichmentDegraded } = await listExperimentsForStaff();
+    audited("list_experiments", async ({ status, query, limit = 25, offset = 0 }) => {
+      const scanSize = 500;
+      const { tickets, enrichmentDegraded } = await listExperimentsForStaff({
+        status: status ? [status] : undefined, limit: scanSize, offset,
+      });
       const needle = query?.trim().toLowerCase();
       const rows = tickets
-        .filter((t) => !status || t.status === status)
-        .filter(
-          (t) =>
-            !needle ||
-            [t.contextId, t.experimentTitle, t.requester?.name, t.requester?.email].some((v) =>
-              v?.toLowerCase().includes(needle),
-            ),
+        .map((ticket, index) => ({ ticket, index }))
+        .filter(({ ticket }) =>
+          !needle || [ticket.contextId, ticket.experimentTitle, ticket.requester?.name, ticket.requester?.email]
+            .some((value) => value?.toLowerCase().includes(needle)),
         );
+      const extra = rows[limit];
+      const mayHaveMore = tickets.length === scanSize;
+      const total = !mayHaveMore && (offset === 0 || (!needle && tickets.length > 0))
+        ? offset + rows.length
+        : null;
       return ok({
-        total: rows.length,
+        total,
+        nextOffset: extra ? offset + extra.index : mayHaveMore ? offset + tickets.length : null,
         requesterInfoMissing: enrichmentDegraded || undefined,
-        experiments: rows.slice(0, limit ?? 25).map((t) => ({
+        experiments: rows.slice(0, limit).map(({ticket: t}) => ({
           contextId: t.contextId,
           title: t.experimentTitle,
           status: t.status,
@@ -208,54 +203,34 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     audited("get_experiment", async ({ contextId, experimentId }) => {
-      const ws = await getExperimentWorkspace(contextId, experimentId);
-      if (!ws.ticket) return fail(ws.errors.ticket ?? `No ticket found with id ${contextId}.`);
-      const selected = ws.selected;
-      if (experimentId && selected?.id !== experimentId) {
-        return fail(`Experiment ${experimentId} is not on ticket ${contextId}.`);
-      }
-      const status = ws.ticket.status;
-      let labValues = selected?.state.values ?? {};
-      // While its method is in progress, the collab room is newer than what is stored.
-      if (selected?.status === "IN_PROGRESS") {
-        const room = collabRoomId(contextId, selected.id);
-        if (await readTemplate(room)) labValues = await readValues(room);
-      }
-      const state = selected?.state;
-      return ok({
-        contextId,
-        title: ws.experimentTitle,
-        sampleType: ws.sampleType,
-        status,
-        statusLabel: statusMeta(status).label,
-        nextStep: NEXT_STEP[status as (typeof STATUSES)[number]],
-        requester: ws.requester ? { name: ws.requester.name, email: ws.requester.email } : null,
-        timeline: {
-          createdAt: ws.ticket.createdAt,
-          sampleReceivedAt: ws.ticket.sampleReceivedAt,
-          experimentStartedAt: ws.ticket.experimentStartedAt,
-          resultsSubmittedAt: ws.ticket.resultsSubmittedAt,
-          closedAt: ws.ticket.closedAt,
-        },
-        reportPublishedAt: ws.raw?.reportPublishedAt ?? null,
-        experiments: ws.experiments.map((e) => ({ id: e.id, method: e.name, status: e.status })),
-        experiment: selected &&
-          state && {
-            id: selected.id,
-            method: selected.name,
-            status: selected.status,
-            clientIntake: {
-              questions: state.template.clientForm.questions,
-              answers: pickAnswers(state.template.clientForm.questions, state.values),
-            },
-            labForm: {
-              questions: state.template.labForm.questions,
-              values: pickAnswers(state.template.labForm.questions, labValues),
-            },
-            calculations: state.wireSnapshot.calculations,
-          },
-        warnings: Object.values(ws.errors).length > 0 ? ws.errors : undefined,
-      });
+      const result = await readExperimentData(contextId, experimentId);
+      return result.ok ? ok(result.data) : fail(result.error);
+    }),
+  );
+
+  server.registerTool(
+    "export_experiment_data",
+    {
+      title: "Export experiment data",
+      description:
+        "Download a JSON data file with the ticket, method forms, live or saved lab values, and stored calculation results. Omit experimentId to include every method. The tool embeds the file and returns its bearer-authenticated download URL.",
+      inputSchema: { ...contextIdShape, experimentId: experimentIdShape.experimentId.optional() },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    audited("export_experiment_data", async ({ contextId, experimentId }) => {
+      const result = await readExperimentData(contextId, experimentId, true);
+      if (!result.ok) return fail(result.error);
+
+      const url = new URL(`/api/mcp/experiments/${encodeURIComponent(contextId)}/data`, origin);
+      if (experimentId) url.searchParams.set("experimentId", experimentId);
+      const uri = url.toString();
+      const filename = experimentDataFilename(contextId, experimentId);
+      return {
+        content: [
+          { type: "text", text: JSON.stringify({ filename, mimeType: "application/json", url: uri }) },
+          { type: "resource", resource: { uri, mimeType: "application/json", text: JSON.stringify(result.data, null, 2) } },
+        ],
+      };
     }),
   );
 
@@ -430,7 +405,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     }),
   );
 
-  if (scopes.has("templates:write")) {
+  if (canManageTemplates || scopes.has("templates:create")) {
     server.registerTool(
       "create_sample",
       {
@@ -459,9 +434,9 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
       "onboard_template",
       {
         title: "Onboard a method",
-        description:
-          "Create or revise a method from forms and formulas you extracted from the user's spreadsheet. Formulas are checked without running them (unknown names, cycles, bad question ids); saves nothing if that check fails. Does not show it on the catalogue unless publish is true.",
-        inputSchema: {
+        description: (canManageTemplates ? "Create or revise a method." : "Create a new hidden method.") +
+          " For repeated dish readings and a reportable average, read staff/dish-runs first. The server compiles labForm.dishRun into per-dish Python, accepted_pair and final_<target> results, then checks formulas without running them. Read the saved template back with get_template.",
+        inputSchema: z.strictObject({
           sampleId: z.string().optional(),
           sampleName: z
             .string()
@@ -470,20 +445,23 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
           sampleDescription: z.string().optional(),
           title: z.string().min(1),
           description: z.string().optional(),
-          templateId: z.string().optional().describe("Set to revise this method. Omit to create one."),
           template: ExperimentTemplate,
-          publish: z
-            .boolean()
-            .optional()
-            .describe(
+          ...(canManageTemplates
+            ? {
+              templateId: z.string().optional().describe("Set to revise this method. Omit to create one."),
+              publish: z.boolean().optional().describe(
               "Default false. Also shows the sample and the method on the catalogue; a new method has no report row yet, so this is refused with a warning.",
-            ),
-        },
+              ),
+            }
+            : { publish: z.literal(false).optional() }),
+        }),
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       },
       audited("onboard_template", async (args) => fromAction(await onboardTemplate(actor.userId, args), (data) => data)),
     );
+  }
 
+  if (canManageTemplates) {
     server.registerTool(
       "set_catalogue_visibility",
       {

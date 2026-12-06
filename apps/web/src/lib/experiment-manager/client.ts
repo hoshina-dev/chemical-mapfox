@@ -340,17 +340,18 @@ export const createTicket = (actor: string, body: CreateTicket, requestKey?: str
 
 export function listTickets(
   actor: string | undefined,
-  query: { requesterUserId?: string; status?: TicketStatus[]; limit?: number } = {},
+  query: { requesterUserId?: string; status?: TicketStatus[]; limit?: number; offset?: number } = {},
 ) {
   const q = new URLSearchParams({ sortBy: "updatedAt", sortDir: "desc" });
   if (query.requesterUserId) q.set("requesterUserId", query.requesterUserId);
   for (const s of query.status ?? []) q.append("status", s);
   q.set("limit", String(query.limit ?? 500));
+  if (query.offset !== undefined) q.set("offset", String(query.offset));
   return stFetch<TicketSummary[]>(`/tickets?${q}`, { actor });
 }
 
 export const getTicket = (actor: string | undefined, id: string) =>
-  stFetch<Ticket>(`/tickets/${id}`, { actor });
+  stFetch<Ticket>(`/tickets/${encodeURIComponent(id)}`, { actor });
 
 /** The ticket as sent, unparsed: numbers keep their text (5.0 stays a float for Python). */
 export const getTicketText = async (id: string) =>

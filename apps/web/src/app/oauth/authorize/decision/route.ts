@@ -61,9 +61,10 @@ export async function POST(request: Request) {
   // Only write scopes both requested and left ticked; read is always granted.
   const requested = params.scope.split(" ");
   const ticked = form.getAll("grant");
+  const approved = WRITE_SCOPES.filter((s) => requested.includes(s) && ticked.includes(s));
   const scope = formatScope([
     READ_SCOPE,
-    ...WRITE_SCOPES.filter((s) => requested.includes(s) && ticked.includes(s)),
+    ...approved.filter((s) => s !== "templates:create" || !approved.includes("templates:write")),
   ]);
 
   const code = await createAuthCode({

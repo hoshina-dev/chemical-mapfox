@@ -6,6 +6,7 @@ import type {
   QuestionType,
 } from "@repo/forms";
 
+import { readDishGroup } from "@/lib/forms/dishColumns";
 import {
   ACCEPTED_PAIR_CALC,
   finalCalcName,
@@ -112,75 +113,85 @@ function dishCalculationNames(labForm: FormDoc): Set<string> {
   return names;
 }
 
-/**
- * Measurement ids of the dish group, each of which is a per-dish column in
- * `values`.
- */
-function dishMeasurementIds(labForm: FormDoc): string[] {
-  const groupId = labForm.dishRun?.group;
-  const group = labForm.questions.find((question) => question.id === groupId);
-  return group?.type === "repeatable-group"
-    ? group.config.questions.map((child) => child.id)
-    : [];
-}
-
-// The Python for each per-dish calculation, generated from the authored expressions.
-function generatedDishCalculations(
+// The builder keeps incomplete drafts editable. MCP reports issues before saving.
+export function compileDishCalculations(
   labForm: FormDoc,
-): ExperimentTemplate["calculations"] {
-  const entries = labForm.dishRun?.calculations ?? [];
-  const measurements = dishMeasurementIds(labForm);
+  additionalSeries: readonly string[] = [],
+) {
+  const issues: string[] = [];
   const generated: ExperimentTemplate["calculations"] = {};
-
-  entries.forEach((entry, index) => {
-    const name = entry.name.trim();
-    if (!name) return;
-    // Only entries *before* this one, so a chain cannot reference itself or
-    // depend on something defined later.
-    const earlier = entries
-      .slice(0, index)
-      .map((candidate) => candidate.name.trim())
-      .filter(Boolean);
-    const result = generateDishFormula(entry.expression, (reference) => {
-      if (measurements.includes(reference)) return `values['${reference}']`;
-      return earlier.includes(reference) ? reference : undefined;
-    });
-    if (result.ok) generated[name] = { formula: result.formula };
-  });
-
-  // The reported values. Generated as calculations.
-  const dishRun = labForm.dishRun;
-  const finals = dishRun?.finals ?? [];
-  const authored = new Set(Object.keys(generated));
+  const { dishRun } = labForm;
+  if (!dishRun) return { generated, issues };
+  // The builder also caps maxDishes at 20. Pair generation grows quadratically.
+  if (dishRun.maxDishes > 20) {
+    return { generated, issues: ["A dish run supports at most 20 dishes."] };
+  }
+  const group = readDishGroup(labForm);
+  if (!group) {
+    issues.push(`Dish group '${dishRun.group}' must name a lab repeatable group.`);
+  } else if (dishRun.maxDishes > group.count) {
+    issues.push(`Dish group '${group.groupId}' must repeat at least maxDishes (${dishRun.maxDishes}) times.`);
+  }
+  const measurements = new Set(group?.childIds);
+  const seen = new Set<string>();
   const seriesOf = (name: string): string | undefined => {
-    if (measurements.includes(name)) return `values['${name}']`;
-    return authored.has(name) ? name : undefined;
+    if (measurements.has(name)) return `values['${name}']`;
+    return Object.hasOwn(generated, name) ? name : undefined;
   };
+  for (const entry of dishRun.calculations ?? []) {
+    const name = entry.name.trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.includes("__") || seen.has(name)) {
+      issues.push(`Dish calculation '${entry.name}' needs a unique identifier.`);
+      continue;
+    }
+    seen.add(name);
+    const result = generateDishFormula(entry.expression, seriesOf);
+    if (result.ok) {
+      generated[name] = { formula: result.formula };
+    } else {
+      const detail = result.code === "unknownName" ? ` Unknown ID '${result.name}'.` : "";
+      issues.push(`Dish calculation '${name}' requires plain arithmetic over measurement IDs or earlier dish calculations.${detail}`);
+    }
+  }
 
-  const ruleSources = (dishRun?.rules ?? []).flatMap((rule) => {
-    const series = seriesOf(rule.target);
-    return series === undefined
-      ? []
-      : [{ series, limit: rule.limit.value, decimals: rule.decimals }];
+  const finals = dishRun.finals ?? [];
+  const resolveSeries = (name: string) =>
+    seriesOf(name) ?? (additionalSeries.includes(name) ? name : undefined);
+
+  const ruleSources = dishRun.rules.flatMap((rule) => {
+    const series = resolveSeries(rule.target);
+    if (series === undefined || rule.limit.value < 0) {
+      issues.push(`Dish rule '${rule.target}' needs a per-dish measurement or calculation and a nonnegative limit.`);
+      return [];
+    }
+    return [{ series, limit: rule.limit.value, decimals: rule.decimals }];
   });
 
+  if (finals.length > 0 && dishRun.rules.length === 0) {
+    issues.push("Add a dish tolerance rule before choosing a value to report.");
+  }
+  for (const target of finals) {
+    if (resolveSeries(target) === undefined) {
+      issues.push(`Dish report target '${target}' must name a per-dish measurement or calculation.`);
+    }
+  }
   if (ruleSources.length > 0 && finals.length > 0) {
     generated[ACCEPTED_PAIR_CALC] = {
-      formula: generateAcceptedPairFormula(ruleSources, dishRun?.maxDishes ?? 8),
+      formula: generateAcceptedPairFormula(ruleSources, dishRun.maxDishes),
     };
     for (const target of finals) {
-      const series = seriesOf(target);
+      const series = resolveSeries(target);
       if (series === undefined) continue;
       // Report at the precision the tolerance for this quantity is stated in,
       // when there is one, so the certificate matches the comparison.
-      const decimals = (dishRun?.rules ?? []).find((rule) => rule.target === target)
+      const decimals = dishRun.rules.find((rule) => rule.target === target)
         ?.decimals;
       generated[finalCalcName(target)] = {
         formula: generateFinalFormula(series, decimals),
       };
     }
   }
-  return generated;
+  return { generated, issues };
 }
 
 export function toDraft(
@@ -212,7 +223,7 @@ export function fromDraft(draft: FormDraft): {
   }
   // Generated last, so a dish calculation always wins over a stale hand-written
   // entry of the same name.
-  Object.assign(calculations, generatedDishCalculations(draft.labForm));
+  Object.assign(calculations, compileDishCalculations(draft.labForm).generated);
   return {
     meta: { title: draft.title, description: draft.description },
     template: {
