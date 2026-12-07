@@ -1,7 +1,7 @@
 import type { ExperimentTemplate, Question } from "@repo/forms";
 import { describe, expect, it } from "vitest";
 
-import { type FormDraft, fromDraft, toDraft } from "./builder";
+import { compileDishCalculations, type FormDraft, fromDraft, toDraft } from "./builder";
 
 const dishes: Question = {
   id: "dishes",
@@ -204,6 +204,30 @@ describe("fromDraft, reported values", () => {
   it("keeps the generated calculations out of the raw calculations list", () => {
     const { meta, template } = fromDraft(draft(chain, [], ["G"]));
     expect(toDraft(meta, template).calculations).toEqual([]);
+  });
+});
+
+describe("dish calculations for onboarding", () => {
+  it("compiles the per-dish series, accepted pair, and report output together", () => {
+    const { labForm } = draft([{ name: "G", expression: "(B - C) / D * 100" }], [], ["G"]);
+    const { generated, issues } = compileDishCalculations(labForm);
+
+    expect(issues).toEqual([]);
+    expect(generated).toHaveProperty("G");
+    expect(generated.accepted_pair?.formula).toContain("<= 0.3");
+    expect(generated.final_G?.formula).toContain("if accepted_pair else None");
+  });
+
+  it("reports invalid expressions and missing series for the rule and report", () => {
+    const { labForm } = draft([{ name: "G", expression: "round(B - C, 2)" }], [], ["G"]);
+    const { generated, issues } = compileDishCalculations(labForm);
+
+    expect(generated).toEqual({});
+    expect(issues).toEqual([
+      expect.stringContaining("Dish calculation 'G'"),
+      expect.stringContaining("Dish rule 'G'"),
+      expect.stringContaining("Dish report target 'G'"),
+    ]);
   });
 });
 

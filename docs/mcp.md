@@ -20,10 +20,13 @@ sees them. To change a grant, disconnect and connect again.
 |---|---|
 | `experiments:read` | every read-only tool, including the docs tools |
 | `experiments:write` | `check_in_sample`, `start_experiment`, `record_lab_values`, `cancel_ticket` |
+| `templates:create` | `create_sample`, `onboard_template` for new hidden entries |
 | `templates:write` | `create_sample`, `onboard_template`, `set_catalogue_visibility` |
 
-A request with no scope gets all three. `staff`, the only scope before the
-split, still means all three, so existing grants keep full access.
+A request with no scope offers every permission on consent. For an onboarding
+agent that can read context but cannot edit existing data, approve
+`templates:create` and leave both write scopes unchecked. Existing `staff`
+grants keep full access.
 
 ## Endpoints
 
@@ -31,6 +34,7 @@ split, still means all three, so existing grants keep full access.
 |---|---|
 | `POST /api/mcp` | MCP Streamable HTTP. Tool calls are stateless JSON responses |
 | `GET /api/mcp` | Standalone SSE stream Cursor opens after initialize. No notifications are sent on it |
+| `GET /api/mcp/experiments/{contextId}/data` | Download experimental data as JSON using the same staff MCP bearer token |
 | `DELETE /api/mcp` | 405. Stateless mode never issues a session id |
 | `GET /.well-known/oauth-protected-resource[/api/mcp]` | RFC 9728 resource metadata |
 | `GET /.well-known/oauth-authorization-server` | RFC 8414 server metadata |
@@ -83,21 +87,37 @@ and a reason.
 
 | Tool | Notes |
 |---|---|
-| `list_experiments` | tickets, filter by status / text |
-| `get_experiment` | ticket, requester, intake answers, live lab values, stored calculations, and report status |
+| `list_experiments` | paginated history, filter by status / text |
+| `get_experiment` | ticket, requester, saved method forms and rules, intake answers, live lab values, stored calculations, and report status |
+| `export_experiment_data` | JSON attachment and bearer-authenticated URL, for a whole ticket or one method |
 | `get_report_download_url` | staff download link for a published report |
 | `list_samples` / `list_templates` / `get_template` | catalogue and method forms or formulas; `inReport` marks a method the report prints a row for |
 | `check_in_sample` / `start_experiment` | REQUESTED → RECEIVED; one method PENDING → IN_PROGRESS |
 | `record_lab_values` | lab-form values of a started method, validated, all-or-nothing, live in the editor |
 | `cancel_ticket` | cancel an open ticket with a reason |
-| `create_sample` / `onboard_template` | create or revise a method; formulas are checked, not run |
+| `create_sample` / `onboard_template` | create or revise a method; structured dish runs generate their comparison and reported formulas before validation |
 | `set_catalogue_visibility` | show or hide a sample or method; experiment-manager refuses a method without a report row |
 | `list_docs` / `read_doc` | the site's staff and client guides, plus a question-type reference |
 
 The docs tools (`lib/mcp/docs.ts`) render the same `docs.staff.*` /
 `docs.client.*` copy as `/internal/docs` and `/experiment/docs`, in English,
 with a link to each page. A new guide in `lib/docs/nav.ts` shows up there
-without changes.
+without changes. For methods with repeated measurements, `staff/dish-runs`
+shows the accepted JSON for a dish group, tolerance rules, and report targets.
+The saved template exposes generated `accepted_pair` and `final_<target>`
+calculations through `get_template`. Use the builder's Live preview to run
+them with worksheet values.
+
+To read the full history, pass each `nextOffset` back as `offset` with the same
+filters until it is null. A text search can return an empty page with a
+continuation. The listing returns `total` when the count is known from the page.
+It is ordered by latest update, so concurrent updates can move tickets between
+pages.
+
+The data export includes the current live lab values when available, the saved
+method configuration and recorded calculation results. Use the embedded MCP
+resource as a JSON file or make a GET to the download URL with the same
+`Authorization: Bearer ...` header. Add `?experimentId=...` to export one method.
 
 ## Trying it locally
 

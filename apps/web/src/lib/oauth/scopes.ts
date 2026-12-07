@@ -3,7 +3,8 @@
  * staff withhold either write scope. See docs/mcp.md.
  */
 export const READ_SCOPE = "experiments:read";
-export const WRITE_SCOPES = ["experiments:write", "templates:write"] as const;
+const DEFAULT_WRITE_SCOPES = ["experiments:write", "templates:write"] as const;
+export const WRITE_SCOPES = [...DEFAULT_WRITE_SCOPES, "templates:create"] as const;
 export const SCOPES = [READ_SCOPE, ...WRITE_SCOPES] as const;
 export type Scope = (typeof SCOPES)[number];
 
@@ -21,7 +22,7 @@ export function parseRequestedScope(raw: string | undefined): Scope[] | null {
   if (parts.length === 0) return [...SCOPES];
   const requested = new Set<Scope>([READ_SCOPE]);
   for (const part of parts) {
-    if (part === LEGACY_SCOPE) return [...SCOPES];
+    if (part === LEGACY_SCOPE) return [READ_SCOPE, ...DEFAULT_WRITE_SCOPES];
     if (!isScope(part)) return null;
     requested.add(part);
   }

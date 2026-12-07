@@ -66,14 +66,15 @@ async function sampleTypeNames(): Promise<Map<string, string>> {
 }
 
 /**
- * All tickets for the staff listing, with requester info from one best-effort
- * custapi lookup.
+ * A page of tickets with requester info from one best-effort custapi lookup.
  */
-export async function listExperimentsForStaff(): Promise<{
+export async function listExperimentsForStaff(
+  page?: Parameters<typeof listTickets>[1],
+): Promise<{
   tickets: EnrichedTicket[];
   enrichmentDegraded: boolean;
 }> {
-  const [rows, names] = await Promise.all([listTickets(undefined), sampleTypeNames()]);
+  const [rows, names] = await Promise.all([listTickets(undefined, page), sampleTypeNames()]);
 
   let requesterIndex: Map<string, Requester> | null = null;
   try {

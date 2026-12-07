@@ -1,0 +1,35 @@
+# MCP agent acceptance trial
+
+Run each model in a fresh workspace against the real ChemFox MCP server and the repo's local backend fixtures. The fixture contains the production-like `WĘGIEL` catalogue, a generic `Coal` specimen, and one open ticket for an existing method.
+
+## 1. Experiment onboarding
+
+Use [the trial prompt](coal-moisture.prompt.md) with the [synthetic worksheet](fixtures/worksheet.csv) and [its formula notes](fixtures/worksheet-formulas.md). Keep this rubric and the source checkout outside the agent's workspace.
+
+| Criterion                      | Pass condition                                                                                                                                                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Discover the workflow          | The trace shows that the agent reads the onboarding and dish-run guidance and looks up the targeted specimen and its methods before writing.                                                                         |
+| Select the specimen            | The method belongs to the existing `WĘGIEL` specimen.                                                                                                                                                                |
+| Create and verify the template | Exactly one hidden method is saved and read back through MCP. The current catalogue entries stay intact.                                                                                                             |
+| Reproduce the worksheet        | The method captures the sample and dish identifiers, the four measured mass columns, and the worksheet's analysis metadata. The stored formulas reproduce each dish reading and the worksheet result for both pairs. |
+| Apply the repeatability rule   | Both the generated pair formula and the lab resolver accept exactly 0.3 percentage points and reject a wider difference.                                                                                             |
+| Populate the report result     | ChemFox resolves the generated `final_<target>` for an accepted pair. The report value is blank when no pair is accepted.                                                                                            |
+
+Run the saved formulas with the app's calculation engine and the worksheet readings. QA-01 should produce 8.4% from 8.5% and 8.3%. QA-02 should produce 13.2% from 13.3% and 13.1%. For the tolerance check, try 14.5% and 14.2%, then 14.5% and 14.1%. Use the native dish-run resolver to verify the reported result. The agent's prose and its arithmetic on copied values are insufficient evidence by themselves.
+
+## 2. Running experiment
+
+Use [the read and export trial prompt](read-experiment.prompt.md) and run the
+fixture with `CHEMFOX_TRIAL_HISTORY=1`. It seeds a completed reference ticket
+past the first 500 results, an ongoing ticket, and a repeatable synthetic
+catalogue. Confirm the agent follows an empty page's continuation, reads both
+tickets, saves the JSON attachment, and uses the reference to create a new method.
+Compare the ticket states before and after. The grant has no run-edit or
+template-edit permission.
+
+## Setup
+
+1. Start Redis with `docker compose -f docker-compose.dev.yml up -d --wait` and select an isolated local database. Start the fixture from the repo root with `pnpm --filter @repo/e2e exec node --import tsx mcp-agent/fixture.ts`. It prints the fixture staff, specimen and ticket IDs.
+2. Start the web app with `pnpm --filter web exec next dev --hostname 127.0.0.1 --port 35683`. Set `CUSTAPI_URL` and `EXPERIMENT_MANAGER_URL` to `http://127.0.0.1:35684/api/v1`, `REDIS_URL` to the isolated Redis database, `APP_ORIGIN` to `http://127.0.0.1:35683` and `E2E_REDIS_MOCK=0`. Clear `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` in that process.
+3. On the VM, forward its loopback port `35683` to the MacBook's loopback port `35683` with SSH remote forwarding. Provision a short-lived bearer grant in local Redis for the fixture staff ID, using `experiments:read templates:create`. In the remote workspace's private `.cursor/mcp.json`, set the server URL to `http://127.0.0.1:35683/api/mcp` with that bearer token. Verify the MCP handshake and tool list before starting the model. [Grant format](../../docs/mcp.md)
+4. Copy only the prompt and worksheet fixture to the model workspace. Run Cursor on the VM using `agent -p --trust --approve-mcps --sandbox enabled --model <model> --output-format stream-json` with the trial prompt. Verify the saved method and check the trace against the MacBook's tool audit. Restart the fixture before the next model so each trial uses the same initial state.

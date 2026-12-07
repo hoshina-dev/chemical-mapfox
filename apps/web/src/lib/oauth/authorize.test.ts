@@ -78,7 +78,7 @@ describe("validateAuthorizeRequest", () => {
         redirectUri,
         codeChallenge: challenge,
         state: null,
-        scope: "experiments:read experiments:write templates:write",
+        scope: "experiments:read experiments:write templates:write templates:create",
         resource: null,
       },
     });
@@ -239,7 +239,7 @@ describe("validateAuthorizeRequest", () => {
       kind: "redirect",
       url: errorUrl(
         "invalid_scope",
-        "Supported scopes: experiments:read, experiments:write, templates:write.",
+        "Supported scopes: experiments:read, experiments:write, templates:write, templates:create.",
         "st",
       ),
     });

@@ -12,6 +12,7 @@ const SCOPE_LABEL: Record<Scope, string> = {
   "experiments:read": "scopes.read",
   "experiments:write": "scopes.experimentsWrite",
   "templates:write": "scopes.templatesWrite",
+  "templates:create": "scopes.templatesCreate",
 };
 
 export type ConnectedAppItem = {

@@ -84,6 +84,7 @@ const actor: McpActor = {
 const READ_TOOLS = [
   "list_experiments",
   "get_experiment",
+  "export_experiment_data",
   "get_report_download_url",
   "list_samples",
   "list_templates",
@@ -242,7 +243,7 @@ async function connect(who: McpActor = actor): Promise<Connected> {
 }
 
 type ToolResult = {
-  content: { type: string; text?: string }[];
+  content: { type: string; text?: string; resource?: { uri: string; mimeType: string; text: string } }[];
   isError?: boolean;
 };
 
@@ -285,6 +286,9 @@ describe("createStaffMcpServer", () => {
     );
     expect(await names("experiments:read templates:write")).toEqual(
       [...READ_TOOLS, ...TEMPLATE_WRITE_TOOLS].sort(),
+    );
+    expect(await names("templates:create")).toEqual(
+      [...READ_TOOLS, "create_sample", "onboard_template"].sort(),
     );
     expect(await names("staff")).toEqual(
       [
@@ -343,10 +347,10 @@ describe("list_experiments", () => {
   ];
 
   it("filters by status and query, keeps a null requester, and flags degraded enrichment", async () => {
-    vi.mocked(listExperimentsForStaff).mockResolvedValue({
-      tickets,
+    vi.mocked(listExperimentsForStaff).mockImplementation(async (page) => ({
+      tickets: tickets.filter((row) => !page?.status || page.status.some((status) => status === row.status)),
       enrichmentDegraded: true,
-    });
+    }));
 
     const byStatus = parseOk(
       await call("list_experiments", { status: "RECEIVED" }),
@@ -414,7 +418,33 @@ describe("list_experiments", () => {
 
     const limited = parseOk(await call("list_experiments", { limit: 2 }));
     expect(limited.total).toBe(30);
+    expect(limited.nextOffset).toBe(2);
     expect(limited.experiments).toHaveLength(2);
+  });
+
+  it("continues at the next matching ticket beyond the first 500, including across an empty search page", async () => {
+    const history = Array.from({ length: 503 }, (_, i) =>
+      enriched("COMPLETED", {
+        contextId: `ctx-${i}`,
+        experimentTitle: i >= 500 ? "Coal archive" : "Water",
+        requester: null,
+      }),
+    );
+    vi.mocked(listExperimentsForStaff).mockImplementation(async (page) => {
+      const offset = page?.offset ?? 0;
+      return { tickets: history.slice(offset, offset + (page?.limit ?? 500)), enrichmentDegraded: false };
+    });
+
+    const filters = { status: "COMPLETED", query: "coal", limit: 2 };
+    const first = parseOk(await call("list_experiments", filters));
+    expect(first).toMatchObject({ total: null, nextOffset: 500, experiments: [] });
+    const second = parseOk(await call("list_experiments", { ...filters, offset: first.nextOffset }));
+    expect(second.experiments).toMatchObject([{ contextId: "ctx-500" }, { contextId: "ctx-501" }]);
+    expect(second.nextOffset).toBe(502);
+    const last = parseOk(await call("list_experiments", { ...filters, offset: second.nextOffset }));
+    expect(last.experiments).toMatchObject([{ contextId: "ctx-502" }]);
+    expect(last.nextOffset).toBeNull();
+    expect(listExperimentsForStaff).toHaveBeenLastCalledWith({ status: ["COMPLETED"], limit: 500, offset: 502 });
   });
 });
 
@@ -476,7 +506,7 @@ describe("get_experiment", () => {
       contextId: "ctx-1",
       status: "IN_PROGRESS",
       statusLabel: "In progress",
-      nextStep: expect.stringContaining("record_lab_values"),
+      nextStep: expect.stringContaining("finish each method"),
       requester: { name: "Bob", email: "bob@lab.test" },
       reportPublishedAt: null,
       experiments: [
@@ -486,6 +516,7 @@ describe("get_experiment", () => {
     });
     expect(body.experiment).toMatchObject({
       id: "exp-1",
+      templateId: "t1",
       labForm: { values: { ph: 8.1 } },
       clientIntake: { answers: { sample_id: "W-1" } },
     });
@@ -561,6 +592,52 @@ describe("get_experiment", () => {
         values: { ph: 7, reading: [1.1, 1.2] },
       },
     });
+  });
+});
+
+describe("export_experiment_data", () => {
+  it("embeds a JSON file with live values and stored results from every method", async () => {
+    const base = workspace();
+    const done = experiment("exp-done", "FINISHED", {
+      wireSnapshot: {
+        ...state().wireSnapshot,
+        calculations: { mean_ph: { formula: "mean(values['ph'])", result: 7.4 } },
+      },
+    });
+    vi.mocked(getExperimentWorkspace).mockResolvedValue({ ...base, experiments: [...base.experiments, done] });
+    vi.mocked(readTemplate).mockResolvedValue(base.state!.template);
+    vi.mocked(readValues).mockResolvedValue({ ph: 8.1 });
+
+    const result = await call("export_experiment_data", { contextId: "ctx-1" });
+    expect(parseOk(result)).toEqual({
+      filename: "experiment-ctx-1.json",
+      mimeType: "application/json",
+      url: "https://lab.test/api/mcp/experiments/ctx-1/data",
+    });
+    const attachment = result.content[1]?.resource;
+    expect(JSON.parse(attachment!.text)).toMatchObject({
+      contextId: "ctx-1",
+      experiments: [
+        { id: "exp-1", labForm: { values: { ph: 8.1 } } },
+        { id: "exp-2", status: "PENDING" },
+        { id: "exp-done", calculations: { mean_ph: { result: 7.4 } } },
+      ],
+    });
+  });
+
+  it("exports only the requested method and rejects a method from another ticket", async () => {
+    vi.mocked(getExperimentWorkspace).mockResolvedValue(workspace());
+    vi.mocked(readTemplate).mockResolvedValue(null);
+
+    const result = await call("export_experiment_data", { contextId: "ctx-1", experimentId: "exp-1" });
+    expect(parseOk(result)).toMatchObject({
+      filename: "experiment-ctx-1-exp-1.json",
+      url: "https://lab.test/api/mcp/experiments/ctx-1/data?experimentId=exp-1",
+    });
+    expect(JSON.parse(result.content[1]!.resource!.text).experiments).toHaveLength(1);
+    expect((await call("export_experiment_data", {
+      contextId: "ctx-1", experimentId: "other-ticket-method",
+    })).isError).toBe(true);
   });
 });
 
@@ -816,6 +893,35 @@ describe("template tools", () => {
       true,
     );
   });
+
+  it("allows creation but rejects revision and publishing with a create-only grant", async () => {
+    vi.mocked(onboardTemplate).mockResolvedValue({
+      success: true,
+      data: { sampleId: "s1", sampleName: "Water", createdSample: false, templateId: "new", published: false },
+    });
+    const connection = await connect({ ...actor, scope: "experiments:read templates:create" });
+    const args = {
+      sampleId: "s1",
+      title: "pH",
+      template: {
+        clientForm: { name: "Client", questions: [] },
+        labForm: { name: "Lab", questions: labQuestions },
+        calculations: {},
+      },
+    };
+    const create = (extra: Record<string, unknown>) =>
+      connection.client.callTool({ name: "onboard_template", arguments: { ...args, ...extra } }) as Promise<ToolResult>;
+    try {
+      expect((await create({ templateId: "existing" })).isError).toBe(true);
+      expect((await create({ publish: true })).isError).toBe(true);
+      expect(onboardTemplate).not.toHaveBeenCalled();
+
+      expect(parseOk(await create({ publish: false }))).toMatchObject({ templateId: "new", published: false });
+      expect(onboardTemplate).toHaveBeenCalledOnce();
+    } finally {
+      await connection.close();
+    }
+  });
 });
 
 describe("docs tools", () => {
@@ -837,6 +943,7 @@ describe("docs tools", () => {
         "staff/overview",
         "client/request",
         "staff/question-types",
+        "staff/dish-runs",
       ]),
     );
   });
@@ -851,6 +958,10 @@ describe("docs tools", () => {
     );
     expect(types).toContain("`repeatable-group`");
     expect(types).toContain("```json");
+
+    const dishRuns = textOf(await call("read_doc", { id: "staff/dish-runs" }));
+    expect(dishRuns).toContain('"expression": "before_mass - after_mass"');
+    expect(dishRuns).toContain("final_loss");
 
     const missing = await call("read_doc", { id: "nope" });
     expect(missing.isError).toBe(true);

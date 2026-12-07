@@ -106,7 +106,8 @@
       "scopes": {
         "read": "Podgląd",
         "experimentsWrite": "Prowadzenie eksperymentów",
-        "templatesWrite": "Wdrażanie metod"
+        "templatesWrite": "Wdrażanie metod",
+        "templatesCreate": "Tylko tworzenie metod"
       },
       "disconnect": "Odłącz",
       "confirm": "Odłączyć {client}? Aplikacja nie będzie już mogła działać w Twoim imieniu.",
@@ -272,7 +273,8 @@
       "chooseWrite": "Wybierz, co jeszcze może robić. Odznacz to, co ma pozostać tylko do odczytu.",
       "scope": {
         "experimentsWrite": "Prowadzenie eksperymentów (przyjmowanie próbek, rozpoczynanie badań, zapisywanie wartości laboratoryjnych i anulowanie zgłoszeń)",
-        "templatesWrite": "Wdrażanie metod: tworzenie i edycja próbek oraz metod, a także pokazywanie lub ukrywanie ich w katalogu"
+        "templatesWrite": "Zarządzanie metodami: tworzenie i edycja metod oraz zmiana widoczności w katalogu",
+        "templatesCreate": "Tworzenie ukrytych próbek i metod"
       },
       "redirectNote": "Po udzieleniu dostępu wrócisz do {host}.",
       "revokeNote": "Możesz odłączyć aplikację w dowolnym momencie w Ustawieniach → Połączone aplikacje.",
@@ -988,6 +990,19 @@
     "removedFromReportBody": "{fields}. Ta metoda już ich nie ma; w razie potrzeby dodaj inne wyniki do tabeli sprawozdania."
   },
   "docs": {
+    "mcpDishRuns": {
+      "title": "Konfigurowanie serii naczynek na podstawie arkusza",
+      "summary": "Użyj serii naczynek, gdy trzeba porównać powtórzenia z tolerancją i podać średnią w sprawozdaniu.",
+      "steps": [
+        "Ustal komórki wejściowe, kolumny obliczeń, tolerancję, jednostki i dokładność wyniku. Wiersze arkusza wykorzystaj jako dane próbne. Nie ustawiaj rzeczywistych pomiarów jako wartości domyślnych formularza.",
+        "Użyj jednej powtarzalnej grupy w formularzu laboratoryjnym. Nadaj każdej wypełnianej kolumnie własny identyfikator pola, również numerowi naczynka lub pojemnika, jeżeli zapisuje go arkusz. Numer pozycji w grupie nie przechowuje identyfikatora naczynka. Ustaw liczbę powtórzeń na co najmniej maxDishes i wpisz identyfikator grupy w dishRun.group. Zacznij od dwóch pomiarów i stosuj zasady powtórzeń danej metody.",
+        "Obliczenia dla pojedynczego naczynka umieść w dishRun.calculations. Wyrażenie wykorzystuje identyfikatory pomiarów, nazwy wcześniejszych obliczeń, liczby, operatory +, -, *, / oraz nawiasy. Jeżeli formuła dla naczynka stosuje arkuszowe ROUND, ustaw liczbę miejsc po przecinku w rules.decimals, a w wyrażeniu użyj samego działania. Użyj masy próbki bezpośrednio w mianowniku, jeżeli odpowiada różnicy mas. Kompilator może zabezpieczyć prosty dzielnik przed zerem.",
+        "W rules.target podaj wynik pojedynczego naczynka, który należy porównać. Ustaw granicę bezwzględną w jednostkach wyniku i liczbę miejsc po przecinku w decimals. Granica jest włącznie. Jeżeli wynik procentowy jest już w skali 0–100, tolerancję w punktach procentowych podaj w tej samej skali.",
+        "W finals podaj wynik pojedynczego naczynka, który należy uśrednić. Pozostaw główne pole calculations puste, jeżeli wszystkie obliczenia pochodzą z serii naczynek. Serwer generuje serie wyników, accepted_pair oraz osobne final_<target> dla każdej średniej. Wynik końcowy powstaje przez uśrednienie wartości pojedynczych naczynek i zaokrąglenie do dokładności odpowiedniej reguły. Pozostaje pusty do chwili zaakceptowania pary."
+      ],
+      "example": "Przykład szablonu metody oznaczania ubytku masy. Naczynka są zgodne, gdy ubytki różnią się o nie więcej niż 0,05 g przy dokładności dwóch miejsc po przecinku. Zmienna sprawozdania to final_loss.",
+      "readBack": "Odczytaj zapisaną metodę przez get_template i potwierdź nazwy wygenerowanych obliczeń pary i wyniku końcowego. Podaj wykorzystane komórki arkusza i oczekiwane wyniki dla znanych pomiarów. Konfiguracja sprawdza strukturę i odwołania. Uruchom formuły na danych z arkusza w podglądzie kreatora, aby zweryfikować wyniki i granicę tolerancji."
+    },
     "layout": {
       "description": "Jak prowadzić eksperymenty w Harper Analytics — przewodniki dla personelu i dokumentacja komponentów formularzy.",
       "navAriaLabel": "Dokumentacja dla personelu",
