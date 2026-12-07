@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@cucumber/cucumber";
-import { waitForHydration } from "../support/interactions.js";
+import { clickUntil, waitForHydration } from "../support/interactions.js";
 import type { ChemFoxWorld } from "../support/world.js";
 import {
   failNextWrite,
@@ -172,11 +172,13 @@ When(
 When(
   "I open the client catalogue group {string}",
   async function (this: ChemFoxWorld, name: string) {
-    await this.page
-      .getByRole("button")
-      .filter({ hasText: name })
-      .first()
-      .click();
+    // A click before hydration is a no-op and leaves the group's tests hidden.
+    const group = this.page.getByRole("button").filter({ hasText: name }).first();
+    await clickUntil(
+      this,
+      group,
+      async () => (await group.getAttribute("aria-expanded")) === "true",
+    );
   },
 );
 Then(

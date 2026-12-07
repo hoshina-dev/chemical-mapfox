@@ -1,11 +1,10 @@
-import { Alert, Container, Stack, Text, Title } from "@mantine/core";
+import { Container, Stack, Text, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { AsyncPanel } from "@/components/async/AsyncPanel";
 import { PanelSkeleton } from "@/components/async/PanelSkeleton";
 import { ReportFormEditor } from "@/components/experiment/report/ReportFormEditor";
-import { ReportFormUpload } from "@/components/experiment/report/ReportFormUpload";
 import { Breadcrumbs } from "@/components/internal/Breadcrumbs";
 import { requireAdmin } from "@/lib/auth/dal";
 import {
@@ -16,7 +15,7 @@ import {
 import { methodResults, storedForm } from "@/lib/report/reportTable";
 import {
   getSampleType,
-  hasReportForm,
+  listReportPdfs,
   listTemplates,
   ExperimentManagerError,
 } from "@/lib/experiment-manager/client";
@@ -57,9 +56,9 @@ async function ReportFormContent({
       notFound();
     throw error;
   }
-  // The table alone is not enough: reports are printed on the stored blank PDF.
-  const [hasPdf, templates] = await Promise.all([
-    hasReportForm(session.userId, sampleId),
+  // New sample types print on default.pdf; the editor warns when its PDF is not stored.
+  const [pdfs, templates] = await Promise.all([
+    listReportPdfs(session.userId),
     listTemplates(session.userId, sampleId),
   ]);
   return (
@@ -76,25 +75,16 @@ async function ReportFormContent({
           <Title order={2}>{t("title")}</Title>
           <Text c="dimmed">{t("subtitle")}</Text>
         </Stack>
-        {hasPdf ? (
-          // Holds its own upload row: Replace PDF reloads the form in place.
-          <ReportFormEditor
-            sampleId={sampleId}
-            previewUrl={`${reportFormPath(sampleId)}/preview`}
-            initialForm={storedForm(sample.reportForm)}
-            methods={methodResults(templates)}
-            sampleShown={sample.isVisibleOnWeb}
-            methodsPath={sampleOnboardingPath(sampleId)}
-            samplesPath={onboardingPath()}
-          />
-        ) : (
-          <>
-            <ReportFormUpload sampleId={sampleId} hasPdf={false} />
-            <Alert color="red" variant="light" title={t("noneTitle")}>
-              {t("noneBody")}
-            </Alert>
-          </>
-        )}
+        <ReportFormEditor
+          sampleId={sampleId}
+          previewUrl={`${reportFormPath(sampleId)}/preview`}
+          initialForm={storedForm(sample.reportForm)}
+          pdfs={pdfs}
+          methods={methodResults(templates)}
+          sampleShown={sample.isVisibleOnWeb}
+          methodsPath={sampleOnboardingPath(sampleId)}
+          samplesPath={onboardingPath()}
+        />
       </Stack>
     </Container>
   );

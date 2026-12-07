@@ -658,14 +658,9 @@
     "reportForm": {
       "title": "Formularz sprawozdania",
       "subtitle": "Pusty formularz sprawozdania (PDF) dla tego rodzaju próbki i wyniki drukowane w jego tabeli. Jedno sprawozdanie na próbkę.",
-      "noneTitle": "Brak formularza sprawozdania",
-      "noneBody": "Prześlij pusty PDF, a potem wybierz wyniki drukowane w tabeli. Bez niego nie można publikować sprawozdań dla tego rodzaju próbki.",
       "fileLabel": "Pusty formularz (PDF)",
-      "fileDescription": "Sprawozdanie laboratorium z etykietami i siatką, bez wartości.",
-      "chooseFile": "Prześlij PDF",
-      "replaceFile": "Zamień PDF",
-      "missing": "Wybierz plik PDF.",
-      "uploadError": "Nie udało się zapisać formularza sprawozdania.",
+      "changeFile": "Zmień",
+      "pdfMissing": "Brak w magazynie sprawozdań: sprawozdań nie można drukować, dopóki nie zostanie dodany.",
       "saveError": "Nie udało się zapisać tabeli wyników.",
       "noExperiments": "Ten rodzaj próbki nie ma jeszcze metod.",
       "page": "Strona {page} z {count}",
@@ -1305,7 +1300,7 @@
           "onboarding": "Rejestruj typy próbek i otwieraj listę szablonów danej próbki.",
           "components": "Podglądy na żywo i pola schematu dla każdego typu pytania w silniku formularzy.",
           "templates": "Twórz i edytuj formularze przyjęcia klienta, formularze laboratoryjne oraz obliczenia.",
-          "pdfReport": "Prześlij pusty formularz sprawozdania (PDF) i wybierz wyniki drukowane w jego tabeli.",
+          "pdfReport": "Sprawdź pusty formularz sprawozdania (PDF) i wybierz wyniki drukowane w jego tabeli.",
           "aiAssistants": "Połącz Claude lub ChatGPT, aby asystent mógł działać w Twoim imieniu w przestrzeni laboratorium."
         }
       },
@@ -1476,7 +1471,7 @@
       },
       "pdfReport": {
         "title": "Formularz sprawozdania",
-        "subtitle": "Jedno sprawozdanie na próbkę: każdy rodzaj próbki ma pusty formularz sprawozdania (PDF) i miejsca, w których drukowane są wartości.",
+        "subtitle": "Jedno sprawozdanie na próbkę: każdy rodzaj próbki jest drukowany na pustym formularzu sprawozdania (PDF) z wybraną tabelą wyników.",
         "sections": {
           "open": {
             "heading": "Otwórz formularz sprawozdania",
@@ -1488,7 +1483,7 @@
           },
           "canvas": {
             "heading": "Pusty formularz",
-            "body": "Prześlij sprawozdanie laboratorium jako PDF z etykietami i siatką, bez wartości. PDF jest sprawdzany przy przesyłaniu: pliki ze skryptami, formularzami, załącznikami lub szyfrowaniem są odrzucane i zachowywane jest tylko to, czego dokument używa. Zamień PDF podmienia plik i zachowuje tabelę wyników."
+            "body": "Każdy rodzaj próbki zaczyna od standardowego pustego formularza laboratorium (default.pdf): sprawozdania z etykietami i siatką, bez wartości. Zmień pokazuje puste formularze w magazynie sprawozdań; wybór innego podmienia tylko PDF i zachowuje tabelę wyników. Puste formularze dodają do magazynu programiści: poproś ich o nowy. Formularz, którego brak w magazynie, jest oznaczony na czerwono i sprawozdań nie można drukować, dopóki nie zostanie dodany."
           },
           "variables": {
             "heading": "Wybierz wyniki",

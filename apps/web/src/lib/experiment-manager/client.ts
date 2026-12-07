@@ -46,6 +46,8 @@ export interface SampleType {
 
 /** A sample type's results table: one section per method, in the order they print. */
 export interface ReportForm {
+  /** The blank form (letterhead) in report storage it prints on; none: default.pdf. */
+  pdf?: string;
   sections: ReportSection[];
 }
 
@@ -296,18 +298,14 @@ export async function hasReportForm(actor: string | undefined, sampleTypeId: str
   }
 }
 
-/**
- * Store the blank form and/or the results table; a part left out is kept (the table
- * alone needs a stored PDF, a first PDF alone starts with an empty table).
- */
-export function putReportForm(
-  actor: string,
-  sampleTypeId: string,
-  parts: { pdf?: Blob; form?: ReportForm },
-) {
+/** The blank forms (PDF names) in report storage a report form can print on. */
+export const listReportPdfs = (actor: string | undefined) =>
+  stFetch<string[]>("/report-pdfs", { actor });
+
+/** Store the results table and the blank form it prints on (left out: the stored one). */
+export function putReportForm(actor: string, sampleTypeId: string, form: ReportForm) {
   const body = new FormData();
-  if (parts.pdf) body.append("file", parts.pdf, "report-form.pdf");
-  if (parts.form) body.append("fields", json(parts.form));
+  body.append("fields", json(form));
   return stFetch<SampleType>(`/sample-types/${sampleTypeId}/report-form`, {
     actor,
     method: "PUT",

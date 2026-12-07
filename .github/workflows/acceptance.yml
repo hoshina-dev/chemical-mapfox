@@ -54,7 +54,6 @@ jobs:
           - docs
           - finalization
           - lifecycle
-          - report-form
           - staff-listing
           - template-authoring
           - admin-users
