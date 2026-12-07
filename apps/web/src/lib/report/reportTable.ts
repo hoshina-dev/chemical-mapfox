@@ -49,11 +49,16 @@ export function methodResults(templates: ExperimentTemplate[]): MethodResults[] 
   }));
 }
 
+/** The blank form (letterhead) a report prints on when its form names none. */
+export const DEFAULT_REPORT_PDF = "default.pdf";
+
 /** A stored table as the editor edits it (a form saved before sections is empty). */
 export function storedForm(form: unknown): ReportForm {
-  const sections = (form as { sections?: unknown } | null)?.sections;
-  if (!Array.isArray(sections)) return { sections: [] };
+  const { sections, pdf } = (form ?? {}) as { sections?: unknown; pdf?: unknown };
+  const named = typeof pdf === "string" && pdf ? { pdf } : {};
+  if (!Array.isArray(sections)) return { ...named, sections: [] };
   return {
+    ...named,
     sections: sections.map((s) => ({
       template: String(s.template),
       rows: (s.rows ?? []).map(({ result, label, unit }: ReportRow) => ({

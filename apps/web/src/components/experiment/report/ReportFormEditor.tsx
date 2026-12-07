@@ -23,12 +23,13 @@ import { LinkButton } from "@/components/links";
 import type { ReportForm } from "@/lib/experiment-manager/client";
 import {
   addRow,
+  DEFAULT_REPORT_PDF,
   editRow,
   type MethodResults,
   removeRow,
 } from "@/lib/report/reportTable";
 
-import { ReportFormUpload } from "./ReportFormUpload";
+import { ReportFormPdf } from "./ReportFormPdf";
 
 const AUTOSAVE_MS = 800;
 const FLASH_MS = 2500;
@@ -40,12 +41,14 @@ type SaveStatus =
 /**
  * The report's results table: pick a method on the right and click its results to add
  * rows; give each a label and unit, × removes it. Every change is saved shortly after
- * and the preview on the left (drawn by experiment-manager) reloads.
+ * and the preview on the left (drawn by experiment-manager) reloads. Changing the blank
+ * PDF (letterhead) saves the same way and leaves the table as it is.
  */
 export function ReportFormEditor({
   sampleId,
   previewUrl,
   initialForm,
+  pdfs,
   methods,
   sampleShown,
   methodsPath,
@@ -55,6 +58,8 @@ export function ReportFormEditor({
   /** The report drawn with sample values from the saved table. */
   previewUrl: string;
   initialForm: ReportForm;
+  /** The blank forms (PDFs) in report storage. */
+  pdfs: string[];
   methods: MethodResults[];
   /** Whether clients can request this sample type at all. */
   sampleShown: boolean;
@@ -65,6 +70,9 @@ export function ReportFormEditor({
 }) {
   const t = useTranslations("staff.reportForm");
   const [form, setForm] = useState<ReportForm>(initialForm);
+  // Kept apart from the table: the table helpers rebuild it as sections only.
+  const [pdf, setPdf] = useState(initialForm.pdf ?? DEFAULT_REPORT_PDF);
+  const savedPdf = useRef(pdf);
   const [methodId, setMethodId] = useState(methods[0]?.id ?? null);
   const method = methods.find((m) => m.id === methodId) ?? null;
   const nameOf = (id: string) => methods.find((m) => m.id === id)?.name ?? id;
@@ -98,22 +106,27 @@ export function ReportFormEditor({
       dirty.current = false;
       setStatus({ kind: "saving" });
       const sent = form;
+      const sentPdf = pdf;
       chain.current = chain.current.then(async () => {
-        const result = await saveReportTableAction(sampleId, sent);
+        const result = await saveReportTableAction(sampleId, { ...sent, pdf: sentPdf });
         if (result.success) {
           saved.current = sent;
+          savedPdf.current = sentPdf;
           setStatus({ kind: "saved" });
           setPreviewVersion((v) => v + 1);
           return;
         }
         // A newer edit is already queued: let its save decide what stays.
-        if (!dirty.current) setForm(saved.current);
+        if (!dirty.current) {
+          setForm(saved.current);
+          setPdf(savedPdf.current);
+        }
         setStatus({ kind: "error", message: result.error });
         setFlash(true);
       });
     }, AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [form, sampleId]);
+  }, [form, pdf, sampleId]);
   const update = (change: (prev: ReportForm) => ReportForm) => {
     dirty.current = true;
     setForm(change);
@@ -189,13 +202,14 @@ export function ReportFormEditor({
   const pageCount = doc?.numPages ?? 0;
   return (
     <Stack gap="lg">
-      <ReportFormUpload
-        sampleId={sampleId}
-        hasPdf
-        onUploaded={() => {
+      <ReportFormPdf
+        pdf={pdf}
+        pdfs={pdfs}
+        onChange={(name) => {
+          dirty.current = true;
+          setPdf(name);
           setPage(1);
-          setDoc(null);
-          setPreviewVersion((v) => v + 1);
+          setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
         }}
       />
       <Grid gap="lg">

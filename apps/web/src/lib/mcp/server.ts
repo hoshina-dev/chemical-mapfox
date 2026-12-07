@@ -29,6 +29,7 @@ import {
   experimentManagerMessage,
 } from "@/lib/experiment-manager/client";
 import { collabRoomId, templateToLoaded } from "@/lib/experiment-manager/mappers";
+import { DEFAULT_REPORT_PDF } from "@/lib/report/reportTable";
 import { FORMULA_GUIDE } from "@/lib/staff/formulas";
 import { recordLabValues } from "@/lib/staff/labValues";
 import { checkIn, close, start } from "@/lib/staff/lifecycle";
@@ -67,9 +68,11 @@ them; ask the user to test them on the method's builder page. To edit a
 method, get_template, change it, and pass the result back with its templateId:
 experiments already requested keep their own copy. publish stays false unless
 the user asks to show it on the catalogue; set_catalogue_visibility shows or
-hides it later. Experiment-manager refuses to show a method until its sample has
-a blank report form and a row for the method in the report's results table
-(list_templates' inReport); both are set up on the site's report page.
+hides it later. Experiment-manager refuses to show a method until the sample's
+report has a row for it in its results table (list_templates' inReport), set up
+on the site's report page. Every sample prints on a blank report PDF from report
+storage (list_samples' reportPdf, default.pdf unless changed on that page); new
+blank PDFs are added by the developers, not uploaded.
 
 How-to guides for this site are available through list_docs and read_doc.
 Read the relevant one before explaining a page or workflow to the user, and
@@ -367,7 +370,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
           name: s.name,
           description: s.description,
           visible: s.isVisibleOnWeb,
-          hasReportForm: s.reportForm !== null,
+          reportPdf: s.reportForm?.pdf ?? DEFAULT_REPORT_PDF,
         })),
       ),
     ),

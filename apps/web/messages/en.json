@@ -656,14 +656,9 @@
     "reportForm": {
       "title": "Report form",
       "subtitle": "The blank report (PDF) for this sample type and which results its table prints. One report per sample.",
-      "noneTitle": "No report form yet",
-      "noneBody": "Upload the blank PDF, then choose the results its table prints. Without one, reports cannot be published for this sample type.",
       "fileLabel": "Blank form (PDF)",
-      "fileDescription": "The lab's report with labels and grid, values left empty.",
-      "chooseFile": "Upload PDF",
-      "replaceFile": "Replace PDF",
-      "missing": "Choose a PDF.",
-      "uploadError": "Could not save the report form.",
+      "changeFile": "Change",
+      "pdfMissing": "Not in report storage: reports cannot be printed until it is added.",
       "saveError": "Could not save the results table.",
       "noExperiments": "This sample type has no methods yet.",
       "page": "Page {page} of {count}",
@@ -1290,7 +1285,7 @@
           "onboarding": "Register specimen types and open a sample’s template list.",
           "components": "Live previews and schema fields for every question type in the form engine.",
           "templates": "Create and edit client intake forms, lab forms, and calculations.",
-          "pdfReport": "Upload the blank report form (PDF) and choose the results its table prints.",
+          "pdfReport": "Check the blank report form (PDF) and choose the results its table prints.",
           "aiAssistants": "Connect Claude or ChatGPT so the assistant can act as you in the lab workspace."
         }
       },
@@ -1461,7 +1456,7 @@
       },
       "pdfReport": {
         "title": "Report form",
-        "subtitle": "One report per sample: each sample type has a blank report form (PDF) and the places where each value is printed on it.",
+        "subtitle": "One report per sample: each sample type prints on a blank report form (PDF) with a results table you choose.",
         "sections": {
           "open": {
             "heading": "Open the report form",
@@ -1473,7 +1468,7 @@
           },
           "canvas": {
             "heading": "The blank form",
-            "body": "Upload the lab's report as a PDF with labels and grid, values left empty. The PDF is checked when you upload it: files with scripts, forms, attachments or encryption are refused, and only what the document uses is kept. Replace PDF swaps it and keeps the results table."
+            "body": "Every sample type starts on the lab's standard blank form (default.pdf): the report with labels and grid, values left empty. Change lists the blank forms in report storage; picking one only swaps the PDF and keeps the results table. Blank forms are added to storage by the developers: ask them for a new one. A blank form missing from storage is marked in red, and reports cannot be printed until it is added."
           },
           "variables": {
             "heading": "Choose the results",

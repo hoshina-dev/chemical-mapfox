@@ -54,6 +54,7 @@ import {
   getSampleType,
   getTemplate,
   getTicket,
+  listSampleTypes,
   listTemplates,
   ExperimentManagerError,
   type ExperimentTemplate as StoredTemplate,
@@ -707,6 +708,24 @@ describe("template tools", () => {
       ["t1", true],
       ["t2", false],
       ["t3", false],
+    ]);
+  });
+
+  it("lists each sample's blank report PDF, default.pdf unless one is chosen", async () => {
+    vi.mocked(listSampleTypes).mockResolvedValue([
+      { id: "s1", name: "Coal", reportForm: null },
+      { id: "s2", name: "Coke", reportForm: { sections: [] } },
+      { id: "s3", name: "Tea", reportForm: { pdf: "tea.pdf", sections: [] } },
+    ] as unknown as SampleType[]);
+
+    const rows = parseOk(await call("list_samples", {})) as unknown as {
+      id: string;
+      reportPdf: string;
+    }[];
+    expect(rows.map((r) => [r.id, r.reportPdf])).toEqual([
+      ["s1", "default.pdf"],
+      ["s2", "default.pdf"],
+      ["s3", "tea.pdf"],
     ]);
   });
 
