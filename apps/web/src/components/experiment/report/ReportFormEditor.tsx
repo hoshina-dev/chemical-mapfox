@@ -3,24 +3,25 @@
 import {
   ActionIcon,
   Alert,
+  Box,
+  Button,
+  Combobox,
   Grid,
   Group,
-  Loader,
   Paper,
-  Select,
   Stack,
   Text,
   TextInput,
-  UnstyledButton,
+  Tooltip,
+  useCombobox,
 } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react";
+import { IconLock, IconPlus, IconX } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
-import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 
 import { saveReportTableAction } from "@/app/actions/report-form";
 import { LinkButton } from "@/components/links";
-import type { ReportForm } from "@/lib/experiment-manager/client";
+import type { ReportForm, ReportRow } from "@/lib/experiment-manager/client";
 import {
   addRow,
   DEFAULT_REPORT_PDF,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/report/reportTable";
 
 import { ReportFormPdf } from "./ReportFormPdf";
+import { ReportPdfPreview } from "./ReportPdfPreview";
 
 const AUTOSAVE_MS = 800;
 const FLASH_MS = 2500;
@@ -38,11 +40,19 @@ type SaveStatus =
   | { kind: "idle" | "saving" | "saved" }
   | { kind: "error"; message: string };
 
+/** A section with several rows prints each row's label: it cannot be saved without them. */
+const missingLabels = (form: ReportForm) =>
+  form.sections.some(
+    (s) => s.rows.length > 1 && s.rows.some((r) => !r.label?.trim()),
+  );
+
 /**
- * The report's results table: pick a method on the right and click its results to add
- * rows; give each a label and unit, × removes it. Every change is saved shortly after
- * and the preview on the left (drawn by experiment-manager) reloads. Changing the blank
- * PDF (letterhead) saves the same way and leaves the table as it is.
+ * The report's results table, one card per method: add a method's results with
+ * "+ Add result" at the bottom of its card, give each a unit (and a label when the
+ * method prints several rows), × removes one. A method shown on the web keeps its last
+ * row (locked). Every change is saved shortly after and the preview on the left (drawn
+ * by experiment-manager) reloads; focusing or hovering a row outlines it there.
+ * Changing the blank PDF (letterhead) saves the same way and leaves the table as it is.
  */
 export function ReportFormEditor({
   sampleId,
@@ -73,17 +83,6 @@ export function ReportFormEditor({
   // Kept apart from the table: the table helpers rebuild it as sections only.
   const [pdf, setPdf] = useState(initialForm.pdf ?? DEFAULT_REPORT_PDF);
   const savedPdf = useRef(pdf);
-  const [methodId, setMethodId] = useState(methods[0]?.id ?? null);
-  const method = methods.find((m) => m.id === methodId) ?? null;
-  const nameOf = (id: string) => methods.find((m) => m.id === id)?.name ?? id;
-  // Methods clients cannot request yet; one with a row in the table may be shown.
-  const hidden = methods.filter((m) => !m.shown);
-  const printed = (template: string) =>
-    form.sections.some((s) => s.template === template && s.rows.length > 0);
-  const inTable = (template: string, result: string) =>
-    form.sections.some(
-      (s) => s.template === template && s.rows.some((r) => r.result === result),
-    );
 
   // --- autosave: one save at a time, the latest table wins; the preview follows ---
   const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
@@ -101,14 +100,18 @@ export function ReportFormEditor({
     return () => clearTimeout(timer);
   }, [flash]);
   useEffect(() => {
-    if (!dirty.current) return;
+    // a blank label is marked on its field; the save waits until it is filled
+    if (!dirty.current || missingLabels(form)) return;
     const timer = setTimeout(() => {
       dirty.current = false;
       setStatus({ kind: "saving" });
       const sent = form;
       const sentPdf = pdf;
       chain.current = chain.current.then(async () => {
-        const result = await saveReportTableAction(sampleId, { ...sent, pdf: sentPdf });
+        const result = await saveReportTableAction(sampleId, {
+          ...sent,
+          pdf: sentPdf,
+        });
         if (result.success) {
           saved.current = sent;
           savedPdf.current = sentPdf;
@@ -133,73 +136,16 @@ export function ReportFormEditor({
     setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
   };
 
-  // --- the preview PDF ---
-  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageHeight, setPageHeight] = useState(0);
-  const [width, setWidth] = useState(0);
-  const frame = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  // the row outlined in the preview ("templateId:result"): the one being edited, else hovered
+  const [focused, setFocused] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  // a row just added: its label field takes the focus when the method prints labels
+  const [added, setAdded] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    let loading: { destroy(): Promise<void> } | null = null;
-    (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      // Each document gets its own worker (ended by destroy), never a shared one.
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-        "pdfjs-dist/build/pdf.worker.min.mjs",
-        import.meta.url,
-      ).toString();
-      if (cancelled) return;
-      const task = pdfjs.getDocument({ url: `${previewUrl}?v=${previewVersion}` });
-      loading = task;
-      const loaded = await task.promise;
-      if (!cancelled) {
-        setDoc(loaded);
-        setLoadFailed(false);
-        setPage((p) => Math.min(p, loaded.numPages));
-      }
-    })().catch(() => !cancelled && setLoadFailed(true));
-    return () => {
-      cancelled = true;
-      void loading?.destroy();
-    };
-  }, [previewUrl, previewVersion]);
+  const rowsOf = (id: string) =>
+    form.sections.find((s) => s.template === id)?.rows ?? [];
+  const anyHidden = methods.some((m) => !m.shown);
 
-  useEffect(() => {
-    const el = frame.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setWidth(Math.floor(entry?.contentRect.width ?? 0)),
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [doc]);
-
-  useEffect(() => {
-    if (!doc || !canvas.current || width === 0) return;
-    let task: { cancel(): void; promise: Promise<void> } | null = null;
-    let cancelled = false;
-    void doc.getPage(page).then((p) => {
-      if (cancelled || !canvas.current) return;
-      const base = p.getViewport({ scale: 1 });
-      const scale = width / base.width;
-      const viewport = p.getViewport({ scale: scale * window.devicePixelRatio });
-      canvas.current.width = viewport.width;
-      canvas.current.height = viewport.height;
-      setPageHeight(base.height * scale);
-      task = p.render({ canvas: canvas.current, viewport });
-      task.promise.catch(() => {}); // cancelled by the next render
-    });
-    return () => {
-      cancelled = true;
-      task?.cancel();
-    };
-  }, [doc, page, width]);
-
-  const pageCount = doc?.numPages ?? 0;
   return (
     <Stack gap="lg">
       <ReportFormPdf
@@ -208,61 +154,51 @@ export function ReportFormEditor({
         onChange={(name) => {
           dirty.current = true;
           setPdf(name);
-          setPage(1);
           setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
         }}
       />
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 8 }}>
-          <Stack gap="xs">
-            <Group justify="space-between" mih={28}>
-              <Text size="sm" c="dimmed">
-                {t("previewHint")}
-              </Text>
-              {pageCount > 1 && (
-                <Group gap={4}>
-                  <ActionIcon
-                    variant="default"
-                    aria-label={t("prevPage")}
-                    disabled={page <= 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    <IconChevronLeft size={16} />
-                  </ActionIcon>
-                  <Text size="sm">{t("page", { page, count: pageCount })}</Text>
-                  <ActionIcon
-                    variant="default"
-                    aria-label={t("nextPage")}
-                    disabled={page >= pageCount}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    <IconChevronRight size={16} />
-                  </ActionIcon>
-                </Group>
-              )}
-            </Group>
-            {loadFailed ? (
-              <Alert color="red" variant="light">
-                {t("loadError")}
-              </Alert>
-            ) : (
-              <Paper withBorder ref={frame} style={{ overflow: "hidden" }}>
-                {!doc && (
-                  <Group justify="center" p="xl">
-                    <Loader size="sm" />
-                  </Group>
-                )}
-                <canvas
-                  ref={canvas}
-                  style={{ display: "block", width, height: doc ? pageHeight : 0 }}
-                />
-              </Paper>
-            )}
-          </Stack>
+          {/* the preview stays in view while the methods scroll past */}
+          <Box pos="sticky" top={16}>
+            <ReportPdfPreview
+              url={`${previewUrl}?v=${previewVersion}`}
+              hint={t("previewHint")}
+              highlight={focused ?? hovered}
+            />
+          </Box>
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 4 }}>
-          <Stack gap="md" pos="sticky" top={16}>
+          <Stack gap="sm">
+            <Group justify="space-between" mih={28} wrap="nowrap">
+              <Text size="sm" fw={600}>
+                {t("table")}
+              </Text>
+              <Text size="sm" c="dimmed" aria-live="polite">
+                {status.kind === "saving"
+                  ? t("saving")
+                  : status.kind === "saved"
+                    ? t("saved")
+                    : null}
+              </Text>
+            </Group>
+
+            {!sampleShown && (
+              <Group justify="space-between" gap="xs" wrap="nowrap">
+                <Text size="sm" c="dimmed">
+                  {t("sampleNotShown")}
+                </Text>
+                <LinkButton
+                  href={samplesPath}
+                  size="compact-xs"
+                  variant="light"
+                >
+                  {t("showSample")}
+                </LinkButton>
+              </Group>
+            )}
+
             {status.kind === "error" && (
               <Alert
                 color="red"
@@ -276,167 +212,272 @@ export function ReportFormEditor({
               </Alert>
             )}
 
-            {(!sampleShown || hidden.length > 0) && (
-              <Paper withBorder p="sm">
-                <Stack gap="xs">
-                  <Text size="sm" fw={600}>
-                    {t("notShownTitle")}
-                  </Text>
-                  {!sampleShown && (
-                    <Group justify="space-between" gap="xs" wrap="nowrap">
-                      <Text size="sm">{t("sampleNotShown")}</Text>
-                      <LinkButton href={samplesPath} size="compact-xs" variant="light">
-                        {t("showSample")}
-                      </LinkButton>
-                    </Group>
-                  )}
-                  {hidden.map((m) => (
-                    <Group key={m.id} justify="space-between" gap="xs" wrap="nowrap">
-                      <Text size="sm" truncate>
-                        {m.name}
-                      </Text>
-                      {printed(m.id) ? (
-                        <Text size="xs" c="teal" style={{ flexShrink: 0 }}>
-                          {t("readyToShow")}
-                        </Text>
-                      ) : (
-                        <Text size="xs" c="red" fw={600} style={{ flexShrink: 0 }}>
-                          {t("needsRow")}
-                        </Text>
-                      )}
-                    </Group>
-                  ))}
-                  {hidden.length > 0 && (
-                    <LinkButton href={methodsPath} size="compact-sm" variant="light">
-                      {t("showMethods")}
-                    </LinkButton>
-                  )}
-                </Stack>
-              </Paper>
+            {methods.length === 0 && (
+              <Text size="sm" c="dimmed">
+                {t("noExperiments")}
+              </Text>
             )}
-
-            <Paper withBorder p="sm">
-              <Stack gap="xs">
-                <Text size="sm" fw={600}>
-                  {t("results")}
-                </Text>
-                {methods.length === 0 ? (
-                  <Text size="sm" c="dimmed">
-                    {t("noExperiments")}
-                  </Text>
-                ) : (
-                  <>
-                    <Select
-                      aria-label={t("method")}
-                      data={methods.map((m) => ({ value: m.id, label: m.name }))}
-                      value={methodId}
-                      onChange={setMethodId}
-                      allowDeselect={false}
-                    />
-                    {method && method.results.length === 0 && (
-                      <Text size="sm" c="dimmed">
-                        {t("noResults")}
-                      </Text>
-                    )}
-                    {method?.results.map((result) => {
-                      const added = inTable(method.id, result);
-                      return (
-                        <UnstyledButton
-                          key={result}
-                          disabled={added}
-                          onClick={() => update((f) => addRow(f, method.id, result))}
-                          px="xs"
-                          py={6}
-                          style={{
-                            borderRadius: "var(--mantine-radius-sm)",
-                            background: added ? "var(--mantine-color-gray-light)" : undefined,
-                          }}
-                        >
-                          <Text size="sm" c={added ? "dimmed" : undefined} truncate>
-                            {added ? t("added", { result }) : `+ ${result}`}
-                          </Text>
-                        </UnstyledButton>
-                      );
-                    })}
-                  </>
-                )}
-              </Stack>
-            </Paper>
 
             <Stack
               gap="sm"
-              p="xs"
               style={{
                 // flashes red when a refused change is undone, then fades
-                border: `1px solid ${flash ? "var(--mantine-color-red-filled)" : "transparent"}`,
-                transition: "border-color 1s ease-out",
+                outline: `1px solid ${flash ? "var(--mantine-color-red-filled)" : "transparent"}`,
+                outlineOffset: 4,
+                transition: "outline-color 1s ease-out",
                 borderRadius: "var(--mantine-radius-md)",
               }}
             >
-              <Text size="sm" fw={600}>
-                {t("table")}
-              </Text>
-              {form.sections.length === 0 && (
-                <Text size="sm" c="dimmed">
-                  {t("emptyTable")}
-                </Text>
-              )}
-              {form.sections.map((section) => (
-                <Paper key={section.template} withBorder p="sm">
-                  <Stack gap={6}>
-                    <Text size="sm" fw={600}>
-                      {nameOf(section.template)}
-                    </Text>
-                    {section.rows.map((row) => (
-                      <Group key={row.result} gap={6} wrap="nowrap" align="flex-end">
-                        <TextInput
-                          label={row.result}
-                          placeholder={t("labelPlaceholder")}
-                          value={row.label ?? ""}
-                          onChange={(e) => {
-                            const label = e.currentTarget.value;
-                            update((f) => editRow(f, section.template, row.result, { label }));
-                          }}
-                          size="xs"
-                          style={{ flex: 1 }}
-                        />
-                        <TextInput
-                          aria-label={t("unit")}
-                          placeholder={t("unit")}
-                          value={row.unit ?? ""}
-                          onChange={(e) => {
-                            const unit = e.currentTarget.value;
-                            update((f) => editRow(f, section.template, row.result, { unit }));
-                          }}
-                          size="xs"
-                          w={72}
-                        />
-                        <ActionIcon
-                          variant="subtle"
-                          color="red"
-                          aria-label={t("remove", { label: row.label || row.result })}
-                          onClick={() => update((f) => removeRow(f, section.template, row.result))}
-                          mb={2}
-                        >
-                          <IconX size={14} />
-                        </ActionIcon>
-                      </Group>
-                    ))}
-                  </Stack>
-                </Paper>
+              {methods.map((m) => (
+                <MethodCard
+                  key={m.id}
+                  method={m}
+                  rows={rowsOf(m.id)}
+                  focusLabel={added}
+                  onAdd={(result) => {
+                    update((f) => addRow(f, m.id, result));
+                    setAdded(`${m.id}:${result}`);
+                  }}
+                  onEdit={(result, change) =>
+                    update((f) => editRow(f, m.id, result, change))
+                  }
+                  onRemove={(result) =>
+                    update((f) => removeRow(f, m.id, result))
+                  }
+                  onFocusRow={setFocused}
+                  onHoverRow={setHovered}
+                />
               ))}
             </Stack>
 
-            <Text size="sm" c="dimmed" aria-live="polite">
-              {status.kind === "saving"
-                ? t("saving")
-                : status.kind === "saved"
-                  ? t("saved")
-                  : null}
-            </Text>
+            {anyHidden && (
+              <LinkButton href={methodsPath} size="compact-sm" variant="subtle">
+                {t("showMethods")}
+              </LinkButton>
+            )}
           </Stack>
         </Grid.Col>
       </Grid>
     </Stack>
+  );
+}
+
+/** One method: its rows in the report table and "+ Add result" for the ones left. */
+function MethodCard({
+  method,
+  rows,
+  focusLabel,
+  onAdd,
+  onEdit,
+  onRemove,
+  onFocusRow,
+  onHoverRow,
+}: {
+  method: MethodResults;
+  rows: ReportRow[];
+  /** The row ("templateId:result") whose label field should take the focus. */
+  focusLabel: string | null;
+  onAdd: (result: string) => void;
+  onEdit: (result: string, change: Partial<ReportRow>) => void;
+  onRemove: (result: string) => void;
+  onFocusRow: (key: string | null) => void;
+  onHoverRow: (key: string | null) => void;
+}) {
+  const t = useTranslations("staff.reportForm");
+  // one row prints on the method's own line (name and norm): no label
+  const labelled = rows.length > 1;
+  // shown on the web: keeps at least one row (the server refuses it too)
+  const locked = method.shown && rows.length === 1;
+  const left = method.results.filter(
+    (r) => !rows.some((row) => row.result === r),
+  );
+
+  return (
+    <Paper withBorder p="sm">
+      <Stack gap={6}>
+        <Group justify="space-between" gap="xs" wrap="nowrap" align="baseline">
+          <Text size="sm" fw={600}>
+            {method.name}
+          </Text>
+          <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+            {[
+              rows.length === 0
+                ? null
+                : labelled
+                  ? t("manyRows", { count: rows.length })
+                  : t("oneRow"),
+              method.shown ? null : t("hidden"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        </Group>
+        {method.shown && rows.length === 0 && (
+          // the server refuses such a table; shown only if one exists from before
+          <Text size="xs" c="red" fw={500}>
+            {t("shownNeedsRow")}
+          </Text>
+        )}
+
+        {rows.map((row) => {
+          const key = `${method.id}:${row.result}`;
+          const outline = {
+            onFocus: () => onFocusRow(key),
+            onBlur: () => onFocusRow(null),
+          };
+          return (
+            <Group
+              key={row.result}
+              gap={6}
+              wrap="nowrap"
+              align="flex-start"
+              onMouseEnter={() => onHoverRow(key)}
+              onMouseLeave={() => onHoverRow(null)}
+            >
+              <Text
+                size="xs"
+                c="dimmed"
+                ff="monospace"
+                w={96}
+                pt={6}
+                truncate
+                title={row.result}
+              >
+                {row.result}
+              </Text>
+              {/* same columns either way: the label cell stays when it is not used */}
+              <Box style={{ flex: 1 }}>
+                {labelled && (
+                  <TextInput
+                    aria-label={t("labelFor", { result: row.result })}
+                    placeholder={t("labelPlaceholder")}
+                    value={row.label ?? ""}
+                    onChange={(e) =>
+                      onEdit(row.result, { label: e.currentTarget.value })
+                    }
+                    error={!row.label?.trim() ? t("labelRequired") : undefined}
+                    autoFocus={focusLabel === key}
+                    size="xs"
+                    {...outline}
+                  />
+                )}
+              </Box>
+              <TextInput
+                aria-label={t("unitFor", { result: row.result })}
+                placeholder={t("unit")}
+                value={row.unit ?? ""}
+                onChange={(e) =>
+                  onEdit(row.result, { unit: e.currentTarget.value })
+                }
+                size="xs"
+                w={72}
+                {...outline}
+              />
+              {locked ? (
+                <Tooltip label={t("lockedRow")} multiline w={220}>
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    aria-label={t("lockedRow")}
+                    data-disabled
+                    onClick={(e) => e.preventDefault()}
+                    mt={2}
+                  >
+                    <IconLock size={14} />
+                  </ActionIcon>
+                </Tooltip>
+              ) : (
+                <ActionIcon
+                  variant="subtle"
+                  color="red"
+                  aria-label={t("remove", { label: row.label || row.result })}
+                  onClick={() => onRemove(row.result)}
+                  mt={2}
+                >
+                  <IconX size={14} />
+                </ActionIcon>
+              )}
+            </Group>
+          );
+        })}
+
+        {method.results.length === 0 ? (
+          <Text size="xs" c="dimmed">
+            {t("noResults")}
+          </Text>
+        ) : (
+          left.length > 0 && <AddResult results={left} onAdd={onAdd} />
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/**
+ * "+ Add result": a searchable list of the method's results not in the table yet. It
+ * stays open after a pick, since several are often added together.
+ */
+function AddResult({
+  results,
+  onAdd,
+}: {
+  results: string[];
+  onAdd: (result: string) => void;
+}) {
+  const t = useTranslations("staff.reportForm");
+  const [search, setSearch] = useState("");
+  const combobox = useCombobox({
+    onDropdownClose: () => {
+      combobox.resetSelectedOption();
+      setSearch("");
+    },
+    onDropdownOpen: () => combobox.focusSearchInput(),
+  });
+  const shown = results.filter((r) =>
+    r.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
+  return (
+    <Combobox
+      store={combobox}
+      width={260}
+      position="bottom-start"
+      onOptionSubmit={(result) => {
+        onAdd(result);
+        setSearch("");
+      }}
+    >
+      <Combobox.Target withAriaAttributes={false}>
+        <Button
+          variant="subtle"
+          size="compact-xs"
+          leftSection={<IconPlus size={14} />}
+          onClick={() => combobox.toggleDropdown()}
+          style={{ alignSelf: "flex-start" }}
+        >
+          {t("addResult")}
+        </Button>
+      </Combobox.Target>
+      <Combobox.Dropdown>
+        <Combobox.Search
+          value={search}
+          onChange={(e) => setSearch(e.currentTarget.value)}
+          placeholder={t("searchResults")}
+        />
+        <Combobox.Options mah={220} style={{ overflowY: "auto" }}>
+          {shown.length === 0 ? (
+            <Combobox.Empty>{t("noMatch")}</Combobox.Empty>
+          ) : (
+            shown.map((r) => (
+              <Combobox.Option value={r} key={r}>
+                <Text size="sm" ff="monospace">
+                  {r}
+                </Text>
+              </Combobox.Option>
+            ))
+          )}
+        </Combobox.Options>
+      </Combobox.Dropdown>
+    </Combobox>
   );
 }

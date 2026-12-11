@@ -1,4 +1,4 @@
-import { Alert, Container, Group, Stack, Text, Title } from "@mantine/core";
+import { Alert, Card, Container, Group, Stack, Text, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
 
 import { SampleTemplatesTable } from "@/components/experiment/builder/SampleTemplatesTable";
@@ -10,7 +10,9 @@ import {
   newTemplatePath,
   onboardingPath,
   reportFormPath,
+  sampleClientFormPath,
 } from "@/lib/internal/routes";
+import { SAMPLE_FIXED_QUESTIONS, isFixedSampleQuestion } from "@/lib/experiment/sampleForm";
 import { getSampleType, hasReportForm, listTemplates } from "@/lib/experiment-manager/client";
 import { toTemplateSummary } from "@/lib/experiment-manager/mappers";
 import { AsyncPanel } from "@/components/async/AsyncPanel";
@@ -24,6 +26,10 @@ interface SampleTemplates {
   /** Whether the blank report form (PDF) is stored; without it no report can be published. */
   hasReportForm: boolean;
   templates: TemplateSummary[];
+  /** The sample's own client questions (after the fixed ones every sample asks). */
+  ownClientQuestions: number;
+  /** Whether its report form (results table) is saved: the client form is stored with it. */
+  reportFormSaved: boolean;
 }
 
 async function loadSample(actor: string, sampleId: string): Promise<SampleTemplates> {
@@ -37,6 +43,8 @@ async function loadSample(actor: string, sampleId: string): Promise<SampleTempla
     sampleDescription: sample.description ?? undefined,
     hasReportForm: reportForm,
     templates: templates.map(toTemplateSummary),
+    ownClientQuestions: sample.clientForm.questions.filter((q) => !isFixedSampleQuestion(q.id)).length,
+    reportFormSaved: sample.reportForm !== null,
   };
 }
 
@@ -119,6 +127,32 @@ async function SampleOnboardingPageContent({
           <Alert color="red" variant="light" title={t("loadErrorTitle")}>
             {loadError}
           </Alert>
+        )}
+
+        {data && (
+          <Card withBorder radius="md" padding="lg">
+            <Group justify="space-between" wrap="nowrap">
+              <Stack gap={2}>
+                <Text fw={600}>{t("sample.clientFormTitle")}</Text>
+                <Text size="sm" c="dimmed">
+                  {t("sample.clientFormHint", {
+                    fixed: SAMPLE_FIXED_QUESTIONS.length,
+                    own: data.ownClientQuestions,
+                  })}
+                </Text>
+                {!data.reportFormSaved && (
+                  <Text size="sm" c="red" fw={500}>
+                    {t("sample.clientFormNeedsReport")}
+                  </Text>
+                )}
+              </Stack>
+              {data.reportFormSaved && (
+                <LinkButton href={sampleClientFormPath(sampleId)} variant="default">
+                  {t("sample.clientFormEdit")}
+                </LinkButton>
+              )}
+            </Group>
+          </Card>
         )}
 
         {data && data.templates.length === 0 && !loadError && (

@@ -79,6 +79,7 @@ async function RequestExperimentPageContent({
                 description: m.meta.description,
                 clientForm: m.template.clientForm,
               }))}
+            sampleForm={loaded.sampleForm}
             canRequest={loaded.template.valid}
           />
         </Card>

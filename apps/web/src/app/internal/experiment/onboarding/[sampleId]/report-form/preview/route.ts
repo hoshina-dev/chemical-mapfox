@@ -14,7 +14,8 @@ export async function GET(
   const session = await requireAdmin();
   const { sampleId } = await params;
   try {
-    return pdfResponse(await previewReportForm(session.userId, sampleId), "report-preview.pdf");
+    const { pdf, layout } = await previewReportForm(session.userId, sampleId);
+    return pdfResponse(pdf, "report-preview.pdf", false, layout ? { "X-Report-Layout": layout } : {});
   } catch (error) {
     if (error instanceof ExperimentManagerError && error.status === 404) {
       return NextResponse.json({ error: "no report form" }, { status: 404 });

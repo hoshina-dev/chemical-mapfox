@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { FormDoc } from "@repo/forms";
+
 import { withDishCount } from "@/lib/forms/dishCount";
 import {
   type DownstreamInit,
@@ -37,6 +39,11 @@ export interface SampleType {
   description: string | null;
   /** The report's results table; null until a blank form is uploaded. */
   reportForm: ReportForm | null;
+  /**
+   * Asked once per request (not per method): the fixed questions every sample asks
+   * (SAMPLE_FIXED_QUESTIONS, printed on the report), then the sample's own.
+   */
+  clientForm: FormDoc;
   /** Offered in the catalogues; new sample types start hidden. */
   isVisibleOnWeb: boolean;
   displayOrder: number;
@@ -97,7 +104,12 @@ export interface TicketSummary {
   updatedAt: string;
   /** Names of its methods (experiments), catalogue order. */
   methods: string[];
+  /** The ticket's number in its year, e.g. "1/26". */
+  marcinOrder: string;
+  /** Numer zlecenia: one per requester and sample type in a year, e.g. "Z/1/26". */
+  marcinClientSample: string;
 }
+
 
 export interface TicketExperiment {
   id: string;
@@ -115,6 +127,10 @@ export interface TicketExperiment {
 
 export interface Ticket extends TicketSummary {
   experiments: TicketExperiment[];
+  /** The sample's client form as asked at request (null: requested before there was one). */
+  sampleForm: FormDoc | null;
+  /** Its answers: question id → answer. */
+  sampleAnswers: Record<string, unknown>;
 }
 
 export interface TicketEvent {
@@ -303,6 +319,14 @@ export const listReportPdfs = (actor: string | undefined) =>
   stFetch<string[]>("/report-pdfs", { actor });
 
 /** Store the results table and the blank form it prints on (left out: the stored one). */
+/** Replace the sample's own client questions (the fixed ones are not sent). */
+export const putSampleClientForm = (actor: string, sampleTypeId: string, form: FormDoc) =>
+  stFetch<SampleType>(`/sample-types/${sampleTypeId}/client-form`, {
+    actor,
+    method: "PUT",
+    body: json(form),
+  });
+
 export function putReportForm(actor: string, sampleTypeId: string, form: ReportForm) {
   const body = new FormData();
   body.append("fields", json(form));
@@ -322,6 +346,8 @@ export interface CreateTicket {
   description?: string | null;
   experimentTemplateIds: string[];
   clientAnswers?: Record<string, Record<string, unknown>>;
+  /** Answers to the sample type's client form (asked once): question id → answer. */
+  sampleAnswers?: Record<string, unknown>;
 }
 
 /**
@@ -411,19 +437,61 @@ export const reopenExperiment = (
 ) => command(actor, `${exp(ticketId, experimentId)}/reopen`, { reason });
 
 /** The sample type's report drawn with sample values (the report form editor's preview). */
-export const previewReportForm = (actor: string | undefined, sampleTypeId: string) =>
-  stBytes(`/sample-types/${sampleTypeId}/report-form/preview`, { actor });
+/** Where the report form preview draws each table row (X-Report-Layout), in PDF points. */
+export interface ReportBox {
+  /** The template id (a method's heading row) or "templateId:result". */
+  key: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The report form preview and its layout header (raw JSON, passed on as is). */
+export async function previewReportForm(actor: string | undefined, sampleTypeId: string) {
+  const res = await request(`/sample-types/${sampleTypeId}/report-form/preview`, { actor });
+  return { pdf: await res.arrayBuffer(), layout: res.headers.get("X-Report-Layout") };
+}
 
 /**
- * Issue the ticket's report from its current data (emails the requester). Publishing
- * again issues anew; downloads print the latest.
+ * The report header staff fill in before publishing. Every field is free text printed as
+ * written; an omitted date prints the one computed from the ticket, an omitted order
+ * number the ticket's own. Publishing needs authorizedBy and authorizedRole.
  */
-export const publishReport = (actor: string, ticketId: string) =>
-  command(actor, `/tickets/${ticketId}/report`);
+export interface ReportHeader {
+  client: { name?: string; address?: string; taxId?: string };
+  /** Badany obiekt and Opis próbki; blank prints the request's. */
+  sampleType?: string;
+  description?: string;
+  orderNumber?: string;
+  /** Dates are free text, printed as written (dd.mm.yyyy); blank prints the computed one. */
+  receivedAt?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  issuedAt?: string;
+  sampleCondition?: string;
+  samplingMethod?: string;
+  samplingPlan?: string;
+  sampledAt?: string;
+  /** Autoryzował: who authorizes the report, and their role. */
+  authorizedBy?: string;
+  authorizedRole?: string;
+}
+
+/**
+ * Issue the ticket's report from its current data and the header (emails the requester).
+ * Publishing again issues anew; downloads print the latest.
+ */
+export const publishReport = (actor: string, ticketId: string, header?: ReportHeader) =>
+  command(actor, `/tickets/${ticketId}/report`, header);
 
 /** What publishing would issue now; nothing is recorded, nobody is emailed. */
-export const previewReport = (actor: string | undefined, ticketId: string) =>
-  stBytes(`/tickets/${ticketId}/report/preview`, { actor });
+export const previewReport = (actor: string | undefined, ticketId: string, header?: ReportHeader) =>
+  stBytes(
+    `/tickets/${ticketId}/report/preview`,
+    header ? { actor, method: "POST", body: json(header) } : { actor },
+  );
 
 /** The issued report. */
 export const getReport = (actor: string | undefined, ticketId: string) =>

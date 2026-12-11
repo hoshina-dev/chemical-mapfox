@@ -26,6 +26,11 @@ export function experimentReportDownloadPath(contextId: string) {
   return `${BASE}/${contextId}/report?download=1`;
 }
 
+/** The report header staff fill in before publishing, beside the report preview. */
+export function experimentReportPublishPath(contextId: string) {
+  return `${BASE}/${contextId}/report/publish`;
+}
+
 /** What publishing would issue now (nothing recorded, no email). */
 export function experimentReportPreviewPath(contextId: string) {
   return `${BASE}/${contextId}/report/preview`;
@@ -59,6 +64,11 @@ export function templateBuilderPath(ref: TemplateRef) {
 }
 
 /** The sample type's report form (blank PDF + results table). */
+/** The sample's client form: asked once per request, before each method's own questions. */
+export function sampleClientFormPath(sampleId: string) {
+  return `${BASE}/onboarding/${sampleId}/client-form`;
+}
+
 export function reportFormPath(sampleId: string) {
   return `${BASE}/onboarding/${sampleId}/report-form`;
 }

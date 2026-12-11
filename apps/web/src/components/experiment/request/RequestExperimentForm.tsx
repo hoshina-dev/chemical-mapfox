@@ -47,8 +47,13 @@ interface RequestExperimentFormProps {
   initialMethods?: string[];
   /** Every method of the sample type. */
   methods: RequestMethod[];
+  /** The sample type's client form: asked once, before the methods' own questions. */
+  sampleForm: FormDoc;
   canRequest: boolean;
 }
+
+/** The sample form's key among the sections (methods are keyed by template id). */
+const SAMPLE = "sample";
 
 /**
  * One request = one physical sample with the methods ticked in the catalogue:
@@ -60,6 +65,7 @@ export function RequestExperimentForm({
   templateId,
   initialMethods = [],
   methods,
+  sampleForm,
   canRequest,
 }: RequestExperimentFormProps) {
   const t = useTranslations("experiment.request.form");
@@ -73,17 +79,24 @@ export function RequestExperimentForm({
     ],
     [methods, templateId, initialMethods],
   );
+  // The sample's questions first (asked once), then each method's own.
+  const sample = useMemo<RequestMethod>(
+    () => ({ id: SAMPLE, title: t("sampleTitle"), clientForm: sampleForm }),
+    [sampleForm, t],
+  );
   const sections = useMemo(
     () =>
-      chosen
+      [sample, ...chosen]
         .map((m) => ({ method: m, questions: m.clientForm.questions }))
         .filter((s) => s.questions.length > 0),
-    [chosen],
+    [sample, chosen],
   );
 
   // Answers per method id, so methods asking the same question id keep their own.
   const [answers, setAnswers] = useState<Record<string, FormAnswers>>(() =>
-    Object.fromEntries(chosen.map((m) => [m.id, initialAnswersFor(m.clientForm.questions)])),
+    Object.fromEntries(
+      [sample, ...chosen].map((m) => [m.id, initialAnswersFor(m.clientForm.questions)]),
+    ),
   );
   const [issues, setIssues] = useState<Record<string, AnswerIssue[]>>({});
   const [pending, setPending] = useState(false);
@@ -91,7 +104,6 @@ export function RequestExperimentForm({
   // One key per form: if a response is lost and the client submits again, experiment-manager
   // returns the ticket the first attempt made instead of creating a second one.
   const [requestKey] = useState(() => crypto.randomUUID());
-
   const allIssues = sections.flatMap(({ method }) =>
     (issues[method.id] ?? []).map((issue) => ({ method, issue })),
   );
@@ -125,8 +137,9 @@ export function RequestExperimentForm({
     const result = await requestExperimentAction({
       templateId,
       templateIds: chosen.map((m) => m.id),
-      values: answers,
+      values: Object.fromEntries(Object.entries(answers).filter(([id]) => id !== SAMPLE)),
       requestKey,
+      sampleAnswers: answers[SAMPLE] ?? {},
     });
     if (!result.success) {
       setError(result.error);

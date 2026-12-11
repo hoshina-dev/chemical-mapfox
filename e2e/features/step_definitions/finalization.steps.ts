@@ -53,9 +53,14 @@ When(
 );
 
 When("I try to publish the report", async function (this: ChemFoxWorld) {
+  // The workspace links to the report page (header + preview), which publishes.
+  await this.page.getByRole("link", { name: "Publish report and close", exact: true }).click();
   // One click: each click clears the previous error before the action runs.
   const publish = this.page.getByRole("button", { name: "Publish report and close", exact: true });
   await waitForHydration(publish);
+  // Publish stays disabled until someone authorizes the report.
+  await this.page.getByRole("combobox", { name: "Authorized by" }).fill("Jan Kowalski");
+  await this.page.getByRole("combobox", { name: "Role" }).fill("Kierownik Laboratorium");
   this.page.on("dialog", (dialog) => {
     dialog.accept().catch(() => {});
   }); // publishing asks to confirm (it emails the requester)

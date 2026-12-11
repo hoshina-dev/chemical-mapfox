@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 
 import type { ActionResult } from "@/app/actions/onboarding";
 import { getSession } from "@/lib/auth/dal";
+import type { ReportHeader } from "@/lib/experiment-manager/client";
 import {
   checkIn,
   close,
@@ -74,7 +75,10 @@ export async function closeTicketAction(
   return actor ? close(actor, ticketId, reason) : forbidden();
 }
 
-export async function publishReportAction(ticketId: string): Promise<ActionResult<null>> {
+export async function publishReportAction(
+  ticketId: string,
+  header?: ReportHeader,
+): Promise<ActionResult<null>> {
   const actor = await staff();
-  return actor ? publish(actor, ticketId) : forbidden();
+  return actor ? publish(actor, ticketId, header) : forbidden();
 }
