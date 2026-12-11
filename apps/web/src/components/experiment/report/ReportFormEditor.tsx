@@ -32,6 +32,7 @@ import {
 
 import { ReportFormPdf } from "./ReportFormPdf";
 import { ReportPdfPreview } from "./ReportPdfPreview";
+import { ReportSources } from "./ReportSources";
 
 const AUTOSAVE_MS = 800;
 const FLASH_MS = 2500;
@@ -164,6 +165,7 @@ export function ReportFormEditor({
             <ReportPdfPreview
               url={`${previewUrl}?v=${previewVersion}`}
               hint={t("previewHint")}
+              hintInfo={<ReportSources />}
               highlight={focused ?? hovered}
             />
           </Box>
@@ -293,7 +295,18 @@ function MethodCard({
   );
 
   return (
-    <Paper withBorder p="sm">
+    <Paper
+      withBorder
+      p="sm"
+      // the outline only goes when the pointer or focus leaves the card: moving between
+      // its rows (through the gaps between them) keeps the method's heading outlined
+      onMouseLeave={() => onHoverRow(null)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          onFocusRow(null);
+        }
+      }}
+    >
       <Stack gap={6}>
         <Group justify="space-between" gap="xs" wrap="nowrap" align="baseline">
           <Text size="sm" fw={600}>
@@ -321,10 +334,7 @@ function MethodCard({
 
         {rows.map((row) => {
           const key = `${method.id}:${row.result}`;
-          const outline = {
-            onFocus: () => onFocusRow(key),
-            onBlur: () => onFocusRow(null),
-          };
+          const outline = { onFocus: () => onFocusRow(key) };
           return (
             <Group
               key={row.result}
@@ -332,7 +342,6 @@ function MethodCard({
               wrap="nowrap"
               align="flex-start"
               onMouseEnter={() => onHoverRow(key)}
-              onMouseLeave={() => onHoverRow(null)}
             >
               <Text
                 size="xs"
@@ -374,7 +383,7 @@ function MethodCard({
                 {...outline}
               />
               {locked ? (
-                <Tooltip label={t("lockedRow")} multiline w={220}>
+                <Tooltip label={t("lockedRow")} withArrow>
                   <ActionIcon
                     variant="subtle"
                     color="gray"

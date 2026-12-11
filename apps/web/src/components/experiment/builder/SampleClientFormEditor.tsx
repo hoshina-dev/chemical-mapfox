@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Alert, Button, Group, Stack, Text } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import type { FormDoc, Question } from "@repo/forms";
 import { useTranslations } from "next-intl";
@@ -8,9 +8,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { saveSampleClientFormAction } from "@/app/actions/sample-client-form";
-import { LinkButton } from "@/components/links";
 import { emptyDraft, type FormDraft, getQuestionTypeLabel, type TranslateFn } from "@/lib/builder";
 
+import { CollapsiblePanel } from "./CollapsiblePanel";
 import { SectionEditor } from "./SectionEditor";
 
 /**
@@ -22,18 +22,18 @@ export function SampleClientFormEditor({
   sampleId,
   fixed,
   initial,
-  backHref,
 }: {
   sampleId: string;
   fixed: Question[];
   initial: FormDoc;
-  backHref: string;
 }) {
   const t = useTranslations("staff.sampleClientForm");
   const tBuilder = useTranslations("builder");
   const router = useRouter();
   // The builder's section editor works on a whole draft; only its client form is used.
-  const form = useForm<FormDraft>({ initialValues: { ...emptyDraft(), clientForm: initial } });
+  const form = useForm<FormDraft>({
+    initialValues: { ...emptyDraft(), clientForm: initial },
+  });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -53,49 +53,53 @@ export function SampleClientFormEditor({
     });
   };
 
+  // The method builder's layout: full width, panels, the sticky save bar.
   return (
-    <Stack gap="lg" maw={900}>
-      <Paper withBorder radius="md" p="lg">
-        <Stack gap="xs">
-          <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
-            {t("fixedTitle")}
-          </Text>
-          <Text size="sm" c="dimmed">
-            {t("fixedHint")}
-          </Text>
-          {fixed.map((q) => (
-            <Group key={q.id} justify="space-between" wrap="nowrap">
-              <Text size="sm" fw={500}>
-                {q.label}
-              </Text>
-              <Text size="xs" c="dimmed">
-                {getQuestionTypeLabel(tBuilder as TranslateFn, q.type)} · {q.id}
-              </Text>
-            </Group>
-          ))}
-        </Stack>
-      </Paper>
+    <Stack gap="md">
+      <CollapsiblePanel title={t("fixedTitle")} subtitle={t("fixedHint")}>
+        {fixed.map((q) => (
+          <Group key={q.id} justify="space-between" wrap="nowrap">
+            <Text size="sm" fw={500}>
+              {q.label}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {getQuestionTypeLabel(tBuilder as TranslateFn, q.type)} · {q.id}
+            </Text>
+          </Group>
+        ))}
+      </CollapsiblePanel>
 
       <SectionEditor form={form} path="clientForm" defaultOpen />
 
-      {error && (
-        <Alert color="red" variant="light" style={{ whiteSpace: "pre-line" }}>
-          {error}
-        </Alert>
-      )}
-      <Group justify="flex-end">
-        {saved && (
-          <Text size="sm" c="green">
-            {t("saved")}
-          </Text>
+      <Stack
+        gap="xs"
+        style={{
+          position: "sticky",
+          bottom: 0,
+          background: "var(--mantine-color-body)",
+          padding: "var(--mantine-spacing-sm) 0",
+          borderTop: "1px solid var(--mantine-color-default-border)",
+          zIndex: 1,
+        }}
+      >
+        {error && (
+          <Alert color="red" variant="light" withCloseButton onClose={() => setError(null)}>
+            <Text size="sm" style={{ whiteSpace: "pre-line" }}>
+              {error}
+            </Text>
+          </Alert>
         )}
-        <LinkButton href={backHref} variant="default">
-          {t("back")}
-        </LinkButton>
-        <Button color="green" loading={isPending} onClick={save}>
-          {t("save")}
-        </Button>
-      </Group>
+        <Group>
+          <Button color="green" loading={isPending} onClick={save}>
+            {t("save")}
+          </Button>
+          {saved && (
+            <Text size="sm" c="green">
+              {t("saved")}
+            </Text>
+          )}
+        </Group>
+      </Stack>
     </Stack>
   );
 }

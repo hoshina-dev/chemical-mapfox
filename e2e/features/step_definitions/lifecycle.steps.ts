@@ -159,7 +159,7 @@ When(
       dialog.accept().catch(() => {});
     });
     // The workspace links to the report page (header + preview), which publishes.
-    await clickUntil(this, link(this, "Publish report and close"), () =>
+    await clickUntil(this, link(this, "Review report"), () =>
       button(this, "Publish report and close").isVisible(),
     );
     // Publish stays disabled until someone authorizes the report.
@@ -219,7 +219,7 @@ Then(
   "I should not be able to publish the report",
   async function (this: ChemFoxWorld) {
     await button(this, "Cancel ticket").first().waitFor({ state: "visible", timeout: 30_000 });
-    assert.equal(await link(this, "Publish report and close").count(), 0);
+    assert.equal(await link(this, "Review report").count(), 0);
   },
 );
 

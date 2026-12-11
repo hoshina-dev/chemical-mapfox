@@ -30,7 +30,8 @@ async function preview(params: Params["params"], header?: ReportHeader) {
   const session = await requireAdmin();
   const { contextId } = await params;
   try {
-    return pdfResponse(await previewReport(session.userId, contextId, header), "report-preview.pdf");
+    const { pdf, layout } = await previewReport(session.userId, contextId, header);
+    return pdfResponse(pdf, "report-preview.pdf", false, layout ? { "X-Report-Layout": layout } : {});
   } catch (error) {
     if (error instanceof ExperimentManagerError && error.status < 500) {
       return text(error.detail ?? "The report cannot be previewed.", error.status);

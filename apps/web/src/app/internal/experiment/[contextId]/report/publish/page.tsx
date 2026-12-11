@@ -6,8 +6,8 @@ import { PanelSkeleton } from "@/components/async/PanelSkeleton";
 import { Breadcrumbs } from "@/components/internal/Breadcrumbs";
 import { ReportHeaderForm } from "@/components/internal/ReportHeaderForm";
 import { requireAdmin } from "@/lib/auth/dal";
-import { listTicketEvents, listTickets, type ReportHeader } from "@/lib/experiment-manager/client";
-import { SAMPLE_FIXED_QUESTIONS } from "@/lib/experiment/sampleForm";
+import { getSampleType, listTicketEvents, listTickets, type ReportHeader } from "@/lib/experiment-manager/client";
+import { clientOf } from "@/lib/experiment/sampleForm";
 import { getExperimentWorkspace } from "@/lib/internal/experiments";
 import { reportHints } from "@/lib/staff/reportHints";
 import {
@@ -52,9 +52,10 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
 
   // Dropdown values only: the ticket's recorded states, the client's other order
   // numbers and the methods' lab answers. Staff pick or type what is printed.
-  const [own, events] = await Promise.all([
+  const [own, events, sample] = await Promise.all([
     listTickets(session.userId, { requesterUserId: ticket.requesterUserId }).catch(() => []),
     listTicketEvents(session.userId, ticket.id).catch(() => []),
+    getSampleType(session.userId, ticket.sampleTypeId).catch(() => null),
   ]);
   const hints = reportHints(
     ticket,
@@ -72,12 +73,16 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
       otherTicket: t("hint.otherTicket"),
     },
   );
-  const answer = ticket.sampleAnswers?.sample_description;
   const first = (h: { value: string }[]) => h[0]?.value ?? "";
+  // Zleceniodawca: the client's answers to the sample's client form
+  const client = clientOf(ticket.sampleAnswers);
   const initial: ReportHeader = {
-    client: { name: "", address: "", taxId: "" },
+    client,
     sampleType: ws.sampleType ?? "",
-    description: (typeof answer === "string" && answer.trim()) || ticket.description || "",
+    // Opis próbki: the sample type's description
+    description: sample?.description ?? "",
+    orderPurpose: "",
+    sampledBy: "",
     orderNumber: ticket.marcinClientSample,
     receivedAt: first(hints.receivedAt),
     startedAt: first(hints.startedAt),
@@ -109,13 +114,7 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
         staffName={session.name}
         published={Boolean(ticket.reportPublishedAt)}
         requester={ws.requester ? (ws.requester.name ?? ws.requester.email ?? ws.requester.id) : ticket.requesterUserId}
-        hasClientInfo={
-          Boolean(ticket.description?.trim()) ||
-          SAMPLE_FIXED_QUESTIONS.some((id) => {
-            const answer = ticket.sampleAnswers?.[id];
-            return typeof answer === "string" && answer.trim() !== "";
-          })
-        }
+        hasClientInfo={Boolean(client.name || client.address || client.taxId)}
         previewUrl={experimentReportPreviewPath(contextId)}
         workspaceHref={experimentWorkspacePath(contextId)}
       />

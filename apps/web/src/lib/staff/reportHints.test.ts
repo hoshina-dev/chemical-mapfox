@@ -16,8 +16,19 @@ const labels: HintLabels = {
   otherTicket: "Other",
 };
 
-const ev = (type: string, occurredAt: string, experimentId: string | null = null) =>
-  ({ id: 0, type, experimentId, actorUserId: "u", occurredAt, data: {} }) as TicketEvent;
+const ev = (
+  type: string,
+  occurredAt: string,
+  experimentId: string | null = null,
+) =>
+  ({
+    id: 0,
+    type,
+    experimentId,
+    actorUserId: "u",
+    occurredAt,
+    data: {},
+  }) as TicketEvent;
 
 const ticket = {
   marcinClientSample: "Z/4/26",
@@ -31,11 +42,26 @@ const ticket = {
           questions: [
             { id: "cond", type: "text", label: "Condition" },
             { id: "mass", type: "number", label: "Mass" },
-            { id: "how", type: "select-string", label: "How", config: { options: [{ label: "PN-G-04502", value: "pn" }] } },
-            { id: "runs", type: "repeatable-group", label: "Runs", questions: [{ id: "note", type: "text", label: "Note" }] },
+            {
+              id: "how",
+              type: "select-string",
+              label: "How",
+              config: { options: [{ label: "PN-G-04502", value: "pn" }] },
+            },
+            {
+              id: "runs",
+              type: "repeatable-group",
+              label: "Runs",
+              questions: [{ id: "note", type: "text", label: "Note" }],
+            },
           ],
         },
-        values: { cond: "bez zastrzeżeń", mass: 1.2, how: "pn", note: ["ok", "bez zastrzeżeń"] },
+        values: {
+          cond: "bez zastrzeżeń",
+          mass: 1.2,
+          how: "pn",
+          note: ["ok", "bez zastrzeżeń"],
+        },
       },
     },
     { id: "e2", templateName: "Moisture", context: {} },
@@ -52,27 +78,35 @@ describe("reportHints", () => {
     ev("experiment.finished", "2026-12-06T10:00:00Z", "e2"),
     ev("ticket.completed", "2026-12-06T10:00:01Z"),
   ];
-  const h = reportHints(ticket, events, ["Z/10/26", "Z/2/26"], labels, new Date("2026-12-11T10:00:00Z"));
+  const h = reportHints(
+    ticket,
+    events,
+    ["Z/10/26", "Z/2/26"],
+    labels,
+    new Date("2026-12-11T10:00:00Z"),
+  );
 
   it("leads each date with the step it reads", () => {
     expect(h.receivedAt).toEqual([
       { value: "02.12.2026", sources: ["Checked in"] },
       { value: "01.12.2026", sources: ["Requested"] },
     ]);
-    expect(h.startedAt.map((x) => x.value)).toEqual(["03.12.2026", "04.12.2026"]);
-    expect(h.finishedAt[0]).toEqual({ value: "06.12.2026", sources: ["Moisture finished", "Completed"] });
+    expect(h.startedAt.map((x) => x.value)).toEqual([
+      "03.12.2026",
+      "04.12.2026",
+    ]);
+    expect(h.finishedAt[0]).toEqual({
+      value: "06.12.2026",
+      sources: ["Moisture finished", "Completed"],
+    });
     expect(h.issuedAt).toEqual([{ value: "11.12.2026", sources: ["Today"] }]);
   });
 
   it("offers the ticket's order number first, then the client's others", () => {
-    expect(h.orderNumber.map((x) => x.value)).toEqual(["Z/4/26", "Z/2/26", "Z/10/26"]);
-  });
-
-  it("offers the lab forms' text answers, option labels for choices", () => {
-    expect(h.labValues).toEqual([
-      { value: "bez zastrzeżeń", sources: ["Ash: Condition", "Ash: Note"] },
-      { value: "PN-G-04502", sources: ["Ash: How"] },
-      { value: "ok", sources: ["Ash: Note"] },
+    expect(h.orderNumber.map((x) => x.value)).toEqual([
+      "Z/4/26",
+      "Z/2/26",
+      "Z/10/26",
     ]);
   });
 

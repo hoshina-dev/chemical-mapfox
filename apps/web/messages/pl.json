@@ -389,7 +389,7 @@
         "submit": "Prześlij zgłoszenie",
         "missingRequired": "Uzupełnij wszystkie wymagane pola przed przesłaniem",
         "requestedLabel": "{count, plural, one {Zamawiana metoda} other {Zamawiane metody}}",
-        "sampleTitle": "Informacje o próbce"
+        "sampleTitle": "O zleceniodawcy i próbce"
       },
       "errors": {
         "noOrganization": "Nie należysz jeszcze do żadnej organizacji, dlatego nie można zamówić tego eksperymentu. Dołącz do organizacji i spróbuj ponownie.",
@@ -684,7 +684,7 @@
       "table": "Tabela sprawozdania",
       "labelPlaceholder": "Etykieta na wydruku",
       "unit": "Jednostka",
-      "lockedRow": "Metoda jest widoczna w serwisie, więc zostaje co najmniej jeden wiersz. Ukryj metodę, aby go usunąć.",
+      "lockedRow": "Widoczna w serwisie: ukryj metodę, aby usunąć ten wiersz",
       "oneRow": "1 wiersz · jedna linia",
       "manyRows": "{count} wiersze · nagłówek + etykiety",
       "hidden": "ukryta dla klientów",
@@ -694,7 +694,16 @@
       "labelRequired": "Wpisz etykietę",
       "addResult": "Dodaj wynik",
       "searchResults": "Szukaj wyników",
-      "noMatch": "Brak wyników"
+      "noMatch": "Brak wyników",
+      "sources": {
+        "title": "W wydanym sprawozdaniu:",
+        "sample": "Badany obiekt, Opis próbki: nazwa i opis rodzaju próbki",
+        "order": "Numer zlecenia i numer sprawozdania: nadawane automatycznie (Z/n/rr)",
+        "dates": "Daty: z etapów zlecenia (przyjęcie, rozpoczęcia, zakończenia), sprawdzane przez personel przy wydaniu",
+        "staff": "Cel zlecenia, Próbka pobrana przez, Stan próbki, Metoda pobrania, Plan nr, Data pobrania, Autoryzował: personel przy wydaniu",
+        "results": "Wyniki: obliczone wartości metod",
+        "client": "Zleceniodawca: z formularza klienta"
+      }
     },
     "lifecycle": {
       "forbidden": "Tylko personel laboratorium może to zrobić.",
@@ -716,6 +725,8 @@
       "ticket": {
         "title": "Zgłoszenie",
         "publish": "Opublikuj sprawozdanie i zamknij",
+        "reviewReport": "Sprawdź sprawozdanie",
+        "updateReport": "Zaktualizuj sprawozdanie",
         "cancel": "Anuluj zgłoszenie",
         "dismiss": "Wróć",
         "cancelTitle": "Anulowanie zgłoszenia",
@@ -734,7 +745,7 @@
       "requestedBy": "Zlecił(a): {who}",
       "clientName": "Nazwa",
       "clientAddress": "Adres",
-      "clientAddressHint": "Każdy wiersz drukuje się w osobnej linii",
+      "clientAddressHint": "Każdy wiersz drukuje się w osobnej linii, najwyżej 4",
       "clientTaxId": "NIP",
       "order": "Zlecenie",
       "orderNumber": "Numer zlecenia",
@@ -742,7 +753,7 @@
       "startedAt": "Data rozpoczęcia badań",
       "finishedAt": "Data zakończenia badań",
       "issuedAt": "Data wydania sprawozdania",
-      "datesHint": "Dowolny tekst, drukowany tak jak wpisano. Wybierz datę z zarejestrowanych etapów zlecenia lub wpisz własną.",
+      "datesHint": "Dowolny tekst, drukowany tak jak wpisano.",
       "sample": "Próbka",
       "sampleCondition": "Stan próbki",
       "samplingMethod": "Metoda pobrania próbki",
@@ -766,21 +777,26 @@
         "otherTicket": "Inne zlecenie tego klienta",
         "you": "Ty"
       },
-      "subtitle": "Nagłówek sprawozdania tego zlecenia. Wybierz lub wpisz każde pole; nic nie jest zapisywane przed wydaniem.",
+      "subtitle": "Nagłówek sprawozdania tego zlecenia. Nic nie jest zapisywane przed wydaniem.",
       "authorized": "Autoryzował",
       "authorizedBy": "Imię i nazwisko",
       "authorizedRole": "Stanowisko",
       "labManager": "Kierownik Laboratorium",
-      "authorizedMissing": "* Przed wydaniem wpisz, kto autoryzuje sprawozdanie"
+      "authorizedMissing": "* Przed wydaniem wpisz, kto autoryzuje sprawozdanie",
+      "orderPurpose": "Cel zlecenia",
+      "sampledBy": "Próbka pobrana przez",
+      "purposeOwn": "Do celów własnych",
+      "conditionOk": "bez zastrzeżeń",
+      "byClient": "Zleceniodawcę"
     },
     "sampleClientForm": {
       "title": "Formularz zleceniodawcy",
-      "subtitle": "Wypełniany raz na zlecenie tej próbki, przed pytaniami poszczególnych metod. Pytania wspólne dla metod umieszczaj tutaj, nie w metodach.",
+      "subtitle": "Wypełniany raz na zlecenie tej próbki, przed pytaniami poszczególnych metod.",
       "fixedTitle": "Każda próbka pyta o",
       "fixedHint": "Te odpowiedzi drukują się w sprawozdaniu, więc nie można ich zmienić ani usunąć.",
+      "back": "Wróć do próbki",
       "save": "Zapisz",
       "saved": "Zapisano",
-      "back": "Wróć do próbki",
       "invalid": "Najpierw popraw zaznaczone pytania.",
       "saveError": "Nie udało się zapisać formularza zleceniodawcy."
     }

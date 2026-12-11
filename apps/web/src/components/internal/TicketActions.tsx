@@ -66,7 +66,7 @@ export function TicketActions({
         <Group gap="sm">
           {canPublish && (
             <LinkButton href={publishHref} variant={published ? "light" : "filled"}>
-              {t(published ? "republish" : "publish")}
+              {t(published ? "updateReport" : "reviewReport")}
             </LinkButton>
           )}
           {canCancel && (

@@ -8,8 +8,13 @@ import {
   Paper,
   Stack,
   Text,
+  Tooltip,
 } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconInfoCircle,
+} from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
@@ -22,20 +27,24 @@ const DEBOUNCE_MS = 600;
  * A report PDF drawn by experiment-manager, one page at a time with a pager. Without a
  * body it GETs `url` (change the url to reload); with one it POSTs it a moment after the
  * last change. The previous drawing stays until the new one is ready; a refused preview
- * shows the server's message. When the response says where its table rows are
- * (X-Report-Layout), `highlight` outlines one ("templateId:result"), and faintly its
- * method's heading row, when it is on the page shown; it never turns the page.
+ * shows the server's message. When the response says where it draws each value
+ * (X-Report-Layout), `highlight` outlines one, when it is on the page shown (it never
+ * turns the page): a header field ("sampleType", "client", ...) or a table row
+ * ("templateId:result", with its method's heading row faintly).
  */
 export function ReportPdfPreview({
   url,
   body,
   hint,
+  hintInfo,
   highlight,
 }: {
   url: string;
   /** JSON to POST; each change redraws. */
   body?: string;
   hint: string;
+  /** Shown in a tooltip beside the hint, e.g. where each value comes from. */
+  hintInfo?: React.ReactNode;
   highlight?: string | null;
 }) {
   const t = useTranslations("staff.reportForm");
@@ -148,7 +157,7 @@ export function ReportPdfPreview({
 
   // staff choose the page; a row on another page is simply not outlined
   const target = highlight ? boxes.find((b) => b.key === highlight) : undefined;
-  const heading = highlight
+  const heading = highlight?.includes(":")
     ? boxes.find((b) => b.key === highlight.split(":")[0])
     : undefined;
   const outlined = [
@@ -162,9 +171,29 @@ export function ReportPdfPreview({
   return (
     <Stack gap="xs">
       <Group justify="space-between" mih={28}>
-        <Text size="sm" c="dimmed">
-          {hint}
-        </Text>
+        <Group gap={4} wrap="nowrap">
+          <Text size="sm" c="dimmed">
+            {hint}
+          </Text>
+          {hintInfo && (
+            <Tooltip
+              label={hintInfo}
+              multiline
+              w={340}
+              position="bottom-start"
+              withArrow
+            >
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                aria-label={hint}
+              >
+                <IconInfoCircle size={16} />
+              </ActionIcon>
+            </Tooltip>
+          )}
+        </Group>
         {pageCount > 1 && (
           <Group gap={4}>
             <ActionIcon

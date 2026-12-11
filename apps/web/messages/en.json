@@ -389,7 +389,7 @@
         "submit": "Submit request",
         "missingRequired": "Fill in all required fields before submitting",
         "requestedLabel": "{count, plural, one {Requested method} other {Requested methods}}",
-        "sampleTitle": "About the sample"
+        "sampleTitle": "About you and the sample"
       },
       "errors": {
         "noOrganization": "You aren't a member of any organization yet, so this experiment can't be requested. Join an organization and try again.",
@@ -684,7 +684,7 @@
       "table": "Report table",
       "labelPlaceholder": "Printed label",
       "unit": "Unit",
-      "lockedRow": "Shown on the web, so it keeps at least one row. Hide the method to remove it.",
+      "lockedRow": "Shown on the web: hide the method to remove this row",
       "oneRow": "1 row · one line",
       "manyRows": "{count} rows · heading + labels",
       "hidden": "hidden from clients",
@@ -694,7 +694,16 @@
       "labelRequired": "Needs a label",
       "addResult": "Add result",
       "searchResults": "Search results",
-      "noMatch": "No match"
+      "noMatch": "No match",
+      "sources": {
+        "title": "In a published report:",
+        "sample": "Badany obiekt, Opis próbki: the sample type’s name and description",
+        "order": "Numer zlecenia and the report number: given automatically (Z/n/yy)",
+        "dates": "Dates: from the ticket’s steps (check-in, starts, finishes), checked by staff when publishing",
+        "staff": "Cel zlecenia, Próbka pobrana przez, Stan próbki, Metoda pobrania, Plan nr, Data pobrania, Autoryzował: staff, when publishing",
+        "results": "Results: each method’s calculated values",
+        "client": "Zleceniodawca: comes from the client form"
+      }
     },
     "lifecycle": {
       "forbidden": "Only lab staff can do this.",
@@ -716,6 +725,8 @@
       "ticket": {
         "title": "Ticket",
         "publish": "Publish report and close",
+        "reviewReport": "Review report",
+        "updateReport": "Update report",
         "cancel": "Cancel ticket",
         "dismiss": "Back",
         "cancelTitle": "Cancel ticket",
@@ -730,19 +741,19 @@
       "title": "Report",
       "listing": "Experiments",
       "notFound": "Ticket not found.",
-      "client": "Client (Zleceniodawca)",
+      "client": "Client",
       "requestedBy": "Requested by {who}",
       "clientName": "Name",
       "clientAddress": "Address",
-      "clientAddressHint": "One line per printed line",
+      "clientAddressHint": "One line per printed line, up to 4",
       "clientTaxId": "NIP",
       "order": "Order",
-      "orderNumber": "Numer zlecenia",
+      "orderNumber": "Order number",
       "receivedAt": "Sample received",
       "startedAt": "Testing started",
       "finishedAt": "Testing finished",
       "issuedAt": "Report issued",
-      "datesHint": "Free text, printed as written. Pick a date from the ticket's recorded steps or type your own.",
+      "datesHint": "Free text, printed as written.",
       "sample": "Sample",
       "sampleCondition": "Sample condition",
       "samplingMethod": "Sampling method",
@@ -752,7 +763,7 @@
       "back": "Back to ticket",
       "previewHint": "Preview with this header. It updates after each change.",
       "noClientInfo": "* No client information",
-      "sampleType": "Tested object (Badany obiekt)",
+      "sampleType": "Tested object",
       "description": "Sample description",
       "hint": {
         "requested": "Requested",
@@ -766,21 +777,26 @@
         "otherTicket": "Another order of this client",
         "you": "You"
       },
-      "subtitle": "The top part of this ticket's report. Pick or type each field; nothing is saved until you publish.",
-      "authorized": "Autoryzował",
+      "subtitle": "The top part of this ticket's report. Nothing is saved until you publish.",
+      "authorized": "Authorization",
       "authorizedBy": "Authorized by",
       "authorizedRole": "Role",
       "labManager": "Kierownik Laboratorium",
-      "authorizedMissing": "* Fill in who authorizes the report before publishing"
+      "authorizedMissing": "* Fill in who authorizes the report before publishing",
+      "orderPurpose": "Order purpose",
+      "sampledBy": "Sampled by",
+      "purposeOwn": "Do celów własnych",
+      "conditionOk": "bez zastrzeżeń",
+      "byClient": "Zleceniodawcę"
     },
     "sampleClientForm": {
       "title": "Client form",
-      "subtitle": "Asked once per request of this sample, before each method's own questions. Put questions every method needs here, not in the methods.",
+      "subtitle": "Asked once per request of this sample, before each method's own questions.",
       "fixedTitle": "Every sample asks",
       "fixedHint": "The report prints these answers, so they cannot be changed or removed.",
+      "back": "Back to sample",
       "save": "Save",
       "saved": "Saved",
-      "back": "Back to sample",
       "invalid": "Fix the highlighted questions first.",
       "saveError": "Could not save the client form."
     }

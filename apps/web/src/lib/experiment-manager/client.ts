@@ -439,7 +439,10 @@ export const reopenExperiment = (
 /** The sample type's report drawn with sample values (the report form editor's preview). */
 /** Where the report form preview draws each table row (X-Report-Layout), in PDF points. */
 export interface ReportBox {
-  /** The template id (a method's heading row) or "templateId:result". */
+  /**
+   * A header field ("sampleType", "receivedAt", ...), "client", "authorized", a template
+   * id (a method's heading row) or "templateId:result".
+   */
   key: string;
   page: number;
   x: number;
@@ -465,6 +468,9 @@ export interface ReportHeader {
   sampleType?: string;
   description?: string;
   orderNumber?: string;
+  /** Cel zlecenia and Próbka pobrana przez. */
+  orderPurpose?: string;
+  sampledBy?: string;
   /** Dates are free text, printed as written (dd.mm.yyyy); blank prints the computed one. */
   receivedAt?: string;
   startedAt?: string;
@@ -487,11 +493,13 @@ export const publishReport = (actor: string, ticketId: string, header?: ReportHe
   command(actor, `/tickets/${ticketId}/report`, header);
 
 /** What publishing would issue now; nothing is recorded, nobody is emailed. */
-export const previewReport = (actor: string | undefined, ticketId: string, header?: ReportHeader) =>
-  stBytes(
+export async function previewReport(actor: string | undefined, ticketId: string, header?: ReportHeader) {
+  const res = await request(
     `/tickets/${ticketId}/report/preview`,
     header ? { actor, method: "POST", body: json(header) } : { actor },
   );
+  return { pdf: await res.arrayBuffer(), layout: res.headers.get("X-Report-Layout") };
+}
 
 /** The issued report. */
 export const getReport = (actor: string | undefined, ticketId: string) =>

@@ -1,15 +1,15 @@
-import { Container, Stack, Text, Title } from "@mantine/core";
+import { Button, Container, Group, Stack, Text, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AsyncPanel } from "@/components/async/AsyncPanel";
 import { PanelSkeleton } from "@/components/async/PanelSkeleton";
 import { SampleClientFormEditor } from "@/components/experiment/builder/SampleClientFormEditor";
-import { Breadcrumbs } from "@/components/internal/Breadcrumbs";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getSampleType, ExperimentManagerError } from "@/lib/experiment-manager/client";
 import { isFixedSampleQuestion } from "@/lib/experiment/sampleForm";
-import { onboardingPath, sampleOnboardingPath } from "@/lib/internal/routes";
+import { sampleOnboardingPath } from "@/lib/internal/routes";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,6 @@ async function SampleClientFormContent({ params }: { params: Promise<{ sampleId:
   const session = await requireAdmin();
   const { sampleId } = await params;
   const t = await getTranslations("staff.sampleClientForm");
-  const tOnboarding = await getTranslations("staff.onboarding");
   let sample;
   try {
     sample = await getSampleType(session.userId, sampleId);
@@ -43,23 +42,23 @@ async function SampleClientFormContent({ params }: { params: Promise<{ sampleId:
   const { questions, ...doc } = sample.clientForm;
   return (
     <Container size="xl" py="xl">
-      <Stack gap="lg">
-        <Breadcrumbs
-          items={[
-            { label: tOnboarding("breadcrumb"), href: onboardingPath() },
-            { label: sample.name, href: sampleOnboardingPath(sampleId) },
-            { label: t("title") },
-          ]}
-        />
+      <Stack gap="md">
+        {/* The method builder's header: title, back on the right */}
         <Stack gap={4}>
-          <Title order={2}>{t("title")}</Title>
+          <Group justify="space-between">
+            <Title order={2}>
+              {sample.name}: {t("title")}
+            </Title>
+            <Button variant="subtle" component={Link} href={sampleOnboardingPath(sampleId)}>
+              {t("back")}
+            </Button>
+          </Group>
           <Text c="dimmed">{t("subtitle")}</Text>
         </Stack>
         <SampleClientFormEditor
           sampleId={sampleId}
           fixed={questions.filter((q) => isFixedSampleQuestion(q.id))}
           initial={{ ...doc, questions: questions.filter((q) => !isFixedSampleQuestion(q.id)) }}
-          backHref={sampleOnboardingPath(sampleId)}
         />
       </Stack>
     </Container>

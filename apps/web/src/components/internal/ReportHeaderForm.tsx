@@ -3,6 +3,7 @@
 import {
   Alert,
   Autocomplete,
+  Box,
   Button,
   Card,
   Collapse,
@@ -22,9 +23,13 @@ import { useState, useTransition } from "react";
 
 import { publishReportAction } from "@/app/actions/experiment";
 import { ReportPdfPreview } from "@/components/experiment/report/ReportPdfPreview";
+import { ReportSources } from "@/components/experiment/report/ReportSources";
 import { LinkButton } from "@/components/links";
 import type { ReportHeader } from "@/lib/experiment-manager/client";
 import type { Hint, ReportHints } from "@/lib/staff/reportHints";
+
+/** As experiment-manager allows: the Zleceniodawca cell has room for no more. */
+const MAX_ADDRESS_LINES = 4;
 
 type TextKey = keyof Omit<ReportHeader, "client">;
 
@@ -68,6 +73,21 @@ export function ReportHeaderForm({
   const [isPending, startTransition] = useTransition();
   // Rarely needed: closed unless staff open it to fill in or override the client.
   const [clientOpen, setClientOpen] = useState(false);
+  // the field staff point at (focus wins over hover): outlined where it prints
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  // events of a field whose value prints at the layout box `key`
+  const spot = (key: string) => ({
+    onMouseEnter: () => setHovered(key),
+    onMouseLeave: () => setHovered((h) => (h === key ? null : h)),
+    onFocus: () => setFocused(key),
+    // moving between inputs of the same field (the client card) keeps its outline
+    onBlur: (e: React.FocusEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        setFocused((f) => (f === key ? null : f));
+      }
+    },
+  });
 
   const set = (key: TextKey) => (value: string) =>
     setHeader((h) => ({ ...h, [key]: value }));
@@ -75,14 +95,16 @@ export function ReportHeaderForm({
     setHeader((h) => ({ ...h, client: { ...h.client, [key]: value } }));
   // Free text with a dropdown of values staff can pick from.
   const hinted = (key: TextKey, options: Hint[], maxLength: number, required = false) => (
-    <HintInput
-      label={t(key)}
-      value={header[key] ?? ""}
-      onChange={set(key)}
-      hints={options}
-      maxLength={maxLength}
-      required={required}
-    />
+    <Box {...spot(key.startsWith("authorized") ? "authorized" : key)}>
+      <HintInput
+        label={t(key)}
+        value={header[key] ?? ""}
+        onChange={set(key)}
+        hints={options}
+        maxLength={maxLength}
+        required={required}
+      />
+    </Box>
   );
   const noteHint: Hint[] = [{ value: notGiven, sources: [] }];
   // an issued report names who authorized it; the preview draws without it
@@ -111,20 +133,24 @@ export function ReportHeaderForm({
   return (
     <Grid gap="lg">
       <Grid.Col span={{ base: 12, md: 8 }}>
-        <ReportPdfPreview
-          url={previewUrl}
-          body={JSON.stringify(header)}
-          hint={t("previewHint")}
-        />
+        <Box pos="sticky" top={16}>
+          <ReportPdfPreview
+            url={previewUrl}
+            body={JSON.stringify(header)}
+            hint={t("previewHint")}
+            hintInfo={<ReportSources />}
+            highlight={focused ?? hovered}
+          />
+        </Box>
       </Grid.Col>
 
       <Grid.Col span={{ base: 12, md: 4 }}>
-        <Stack gap="md" pos="sticky" top={16}>
+        <Stack gap="md">
           {!hasClientInfo && (
-              <Text c="red" size="sm" fw={500}>
-                {t("noClientInfo")}
-              </Text>
-            )}
+            <Text c="red" size="sm" fw={500}>
+              {t("noClientInfo")}
+            </Text>
+          )}
           <Card withBorder radius="md" padding="lg">
             <Stack gap="sm">
               <UnstyledButton
@@ -145,7 +171,7 @@ export function ReportHeaderForm({
                 </Group>
               </UnstyledButton>
               <Collapse expanded={clientOpen}>
-                <Stack gap="sm">
+                <Stack gap="sm" {...spot("client")}>
                   <Text size="sm" c="dimmed">
                     {t("requestedBy", { who: requester })}
                   </Text>
@@ -160,10 +186,17 @@ export function ReportHeaderForm({
                     description={t("clientAddressHint")}
                     value={header.client.address ?? ""}
                     onChange={(e) =>
-                      setClient("address")(e.currentTarget.value)
+                      setClient("address")(
+                        // the report's cell prints at most this many lines
+                        e.currentTarget.value
+                          .split("\n")
+                          .slice(0, MAX_ADDRESS_LINES)
+                          .join("\n"),
+                      )
                     }
                     autosize
                     minRows={2}
+                    maxRows={MAX_ADDRESS_LINES}
                     maxLength={500}
                   />
                   <TextInput
@@ -200,23 +233,29 @@ export function ReportHeaderForm({
               <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
                 {t("sample")}
               </Text>
-              <TextInput
-                label={t("sampleType")}
-                value={header.sampleType ?? ""}
-                onChange={(e) => set("sampleType")(e.currentTarget.value)}
-                maxLength={300}
-              />
-              <Textarea
-                label={t("description")}
-                value={header.description ?? ""}
-                onChange={(e) => set("description")(e.currentTarget.value)}
-                autosize
-                minRows={2}
-                maxLength={2000}
-              />
-              {hinted("sampleCondition", hints.labValues, 500)}
-              {hinted("samplingMethod", hints.labValues, 500)}
-              {hinted("samplingPlan", [...noteHint, ...hints.labValues], 500)}
+              <Box {...spot("sampleType")}>
+                <TextInput
+                  label={t("sampleType")}
+                  value={header.sampleType ?? ""}
+                  onChange={(e) => set("sampleType")(e.currentTarget.value)}
+                  maxLength={300}
+                />
+              </Box>
+              <Box {...spot("description")}>
+                <Textarea
+                  label={t("description")}
+                  value={header.description ?? ""}
+                  onChange={(e) => set("description")(e.currentTarget.value)}
+                  autosize
+                  minRows={2}
+                  maxLength={2000}
+                />
+              </Box>
+              {hinted("orderPurpose", [{ value: t("purposeOwn"), sources: [] }], 500)}
+              {hinted("sampledBy", [{ value: t("byClient"), sources: [] }], 500)}
+              {hinted("sampleCondition", [{ value: t("conditionOk"), sources: [] }], 500)}
+              {hinted("samplingMethod", [], 500)}
+              {hinted("samplingPlan", noteHint, 500)}
               {hinted("sampledAt", noteHint, 100)}
             </Stack>
           </Card>

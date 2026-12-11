@@ -54,7 +54,7 @@ When(
 
 When("I try to publish the report", async function (this: ChemFoxWorld) {
   // The workspace links to the report page (header + preview), which publishes.
-  await this.page.getByRole("link", { name: "Publish report and close", exact: true }).click();
+  await this.page.getByRole("link", { name: "Review report", exact: true }).click();
   // One click: each click clears the previous error before the action runs.
   const publish = this.page.getByRole("button", { name: "Publish report and close", exact: true });
   await waitForHydration(publish);

@@ -18,6 +18,7 @@ import {
 } from "@/lib/calculations/calculateExperiment";
 import type { SessionUser } from "@/lib/auth/definitions";
 import type { PresenceEntry } from "@/lib/collab/events";
+import { parseRoomId } from "@/lib/experiment-manager/mappers";
 import { formatAnswerIssue } from "@/lib/forms/answerIssues";
 import { visibleDishCount } from "@/lib/forms/dishRunMessages";
 
@@ -155,7 +156,16 @@ export function LabFormEditor({
       // Saves the buffer, calculates in the browser, then finishes (contextId is the room).
       const res = await finishWithCalculations(contextId, engineError);
       setResult(res.success ? { ok: true } : { error: res.error });
-      if (res.success) router.refresh();
+      if (!res.success) return;
+      // Stay on this method: without ?experiment= the page shows the first open one,
+      // which would jump to the next method. Staff move on themselves.
+      const room = parseRoomId(contextId);
+      const pinned = new URLSearchParams(window.location.search).get("experiment");
+      if (room && pinned !== room.experimentId) {
+        router.replace(`?experiment=${room.experimentId}`, { scroll: false });
+      } else {
+        router.refresh();
+      }
     });
   };
 

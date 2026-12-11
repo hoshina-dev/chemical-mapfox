@@ -182,9 +182,12 @@ const reportPublishedAt = (t: StTicket) =>
 const SAMPLE_FORM = {
   name: "Client form",
   questions: [
-    { id: "sample_description", type: "textarea", label: "Opis próbki" },
-    { id: "order_purpose", type: "string", label: "Cel zlecenia" },
-    { id: "sampled_by", type: "string", label: "Próbka pobrana przez" },
+    { id: "client_name", type: "string", label: "Zleceniodawca (firma lub imię i nazwisko)", required: true },
+    { id: "client_street", type: "string", label: "Ulica", required: true },
+    { id: "client_house_number", type: "string", label: "Numer domu / lokalu", required: true },
+    { id: "client_postal_code", type: "string", label: "Kod pocztowy", required: true },
+    { id: "client_city", type: "string", label: "Miejscowość", required: true },
+    { id: "client_tax_id", type: "string", label: "NIP" },
   ],
 };
 
