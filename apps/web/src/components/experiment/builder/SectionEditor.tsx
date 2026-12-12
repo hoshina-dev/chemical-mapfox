@@ -15,9 +15,11 @@ interface SectionEditorProps {
   path: "clientForm" | "labForm";
   /** Collapsed by default when another section is the one to start from. */
   defaultOpen?: boolean;
+  /** What a blank name shows instead (then the name is optional). */
+  namePlaceholder?: string;
 }
 
-export function SectionEditor({ form, path, defaultOpen }: SectionEditorProps) {
+export function SectionEditor({ form, path, defaultOpen, namePlaceholder }: SectionEditorProps) {
   const t = useTranslations("builder");
   const section = form.values[path];
   const questionsPath = `${path}.questions`;
@@ -32,7 +34,8 @@ export function SectionEditor({ form, path, defaultOpen }: SectionEditorProps) {
     >
       <TextInput
         label={t("section.name")}
-        required
+        required={namePlaceholder === undefined}
+        placeholder={namePlaceholder}
         {...textProps(form, `${path}.name`)}
       />
       <TextInput

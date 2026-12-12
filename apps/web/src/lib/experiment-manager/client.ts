@@ -459,14 +459,16 @@ export async function previewReportForm(actor: string | undefined, sampleTypeId:
 
 /**
  * The report header staff fill in before publishing. Every field is free text printed as
- * written; an omitted date prints the one computed from the ticket, an omitted order
- * number the ticket's own. Publishing needs authorizedBy and authorizedRole.
+ * written; an omitted date prints the one computed from the ticket, an omitted report or
+ * order number the ticket's own (n/yy, Z/n/yy). Publishing needs authorizedBy and authorizedRole.
  */
 export interface ReportHeader {
   client: { name?: string; address?: string; taxId?: string };
   /** Badany obiekt and Opis próbki; blank prints the request's. */
   sampleType?: string;
   description?: string;
+  /** SPRAWOZDANIE Z BADAŃ NR and Numer zlecenia. */
+  reportNumber?: string;
   orderNumber?: string;
   /** Cel zlecenia and Próbka pobrana przez. */
   orderPurpose?: string;

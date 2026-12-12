@@ -389,7 +389,7 @@
         "submit": "Prześlij zgłoszenie",
         "missingRequired": "Uzupełnij wszystkie wymagane pola przed przesłaniem",
         "requestedLabel": "{count, plural, one {Zamawiana metoda} other {Zamawiane metody}}",
-        "sampleTitle": "O zleceniodawcy i próbce"
+        "clientTitle": "Dane zleceniodawcy"
       },
       "errors": {
         "noOrganization": "Nie należysz jeszcze do żadnej organizacji, dlatego nie można zamówić tego eksperymentu. Dołącz do organizacji i spróbuj ponownie.",
@@ -618,10 +618,9 @@
         "emptyTemplates": "Brak szablonów dla tej próbki. Utwórz pierwszy.",
         "reportForm": "Formularz sprawozdania",
         "noReportTemplate": "* Brak szablonu raportu",
-        "clientFormTitle": "Formularz zleceniodawcy",
-        "clientFormHint": "Wypełniany raz na zlecenie, przed pytaniami poszczególnych metod: {fixed} stałe pytania drukowane w sprawozdaniu, {own} własnych pytań tej próbki.",
-        "clientFormEdit": "Edytuj formularz zleceniodawcy",
-        "clientFormNeedsReport": "* Najpierw zapisz formularz sprawozdania; własne pytania próbki są zapisywane razem z nim."
+        "clientFormTitle": "Formularz zleceniodawcy próbki",
+        "clientFormHint": "Wypełniany raz na zlecenie próbki.",
+        "clientFormEdit": "Edytuj formularz zleceniodawcy"
       }
     },
     "registerSample": {
@@ -748,6 +747,7 @@
       "clientAddressHint": "Każdy wiersz drukuje się w osobnej linii, najwyżej 4",
       "clientTaxId": "NIP",
       "order": "Zlecenie",
+      "reportNumber": "Numer sprawozdania",
       "orderNumber": "Numer zlecenia",
       "receivedAt": "Data przyjęcia próbki",
       "startedAt": "Data rozpoczęcia badań",
@@ -791,9 +791,8 @@
     },
     "sampleClientForm": {
       "title": "Formularz zleceniodawcy",
-      "subtitle": "Wypełniany raz na zlecenie tej próbki, przed pytaniami poszczególnych metod.",
-      "fixedTitle": "Każda próbka pyta o",
-      "fixedHint": "Te odpowiedzi drukują się w sprawozdaniu, więc nie można ich zmienić ani usunąć.",
+      "fixedTitle": "Dane zleceniodawcy",
+      "fixedHint": "Do pola Zleceniodawca w sprawozdaniu",
       "back": "Wróć do próbki",
       "save": "Zapisz",
       "saved": "Zapisano",
@@ -1447,8 +1446,8 @@
             "body": "Gdy metoda jest w toku, kilku techników może jednocześnie edytować jej formularz. Widzisz, kto jeszcze jest obecny (awatar i nazwa po najechaniu). Gdy ktoś zaznaczy pole, jest ono miękko zablokowane dla innych — podświetlone i wyłączone, abyś nie pisał w tym samym miejscu — ale wartości pozostają widoczne na bieżąco.\n\nZmiany przesyłane są między otwartymi kartami i zapisywane automatycznie w systemie próbek. Wyczyszczenie pola jest celowe: opróżnij pole, aby usunąć zapisaną wartość. Tożsamość jest per karta przeglądarki, więc dwie karty tej samej osoby nie przejmują sobie blokad."
           },
           "tabs": {
-            "heading": "Formularz laboratoryjny, dane klienta i obliczenia",
-            "body": "Każda metoda ma trzy karty: Formularz laboratoryjny (edytowalny w toku), Dane klienta (odpowiedzi zleceniodawcy, zawsze tylko do odczytu) i Obliczenia (wzory i wyniki).\n\nPrzyciski nad formularzem przełączają między metodami zgłoszenia."
+            "heading": "Formularz laboratoryjny, obliczenia i dane klienta",
+            "body": "Każda metoda ma trzy karty: Formularz laboratoryjny (edytowalny w toku), Obliczenia (wzory i wyniki) i Dane klienta (odpowiedzi zleceniodawcy, zawsze tylko do odczytu).\n\nPrzyciski nad formularzem przełączają między metodami zgłoszenia."
           }
         }
       },

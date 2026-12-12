@@ -61,9 +61,6 @@ export function ExperimentStateView({
       <Tabs defaultValue="lab">
         <Tabs.List>
           <Tabs.Tab value="lab">{t("tabs.lab")}</Tabs.Tab>
-          {hasClientForm && (
-            <Tabs.Tab value="client">{t("tabs.client")}</Tabs.Tab>
-          )}
           {calculations.length > 0 && (
             <Tabs.Tab
               value="calculations"
@@ -75,6 +72,9 @@ export function ExperimentStateView({
             >
               {t("tabs.calculations")}
             </Tabs.Tab>
+          )}
+          {hasClientForm && (
+            <Tabs.Tab value="client">{t("tabs.client")}</Tabs.Tab>
           )}
         </Tabs.List>
 

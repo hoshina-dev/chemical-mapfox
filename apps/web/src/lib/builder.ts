@@ -94,7 +94,7 @@ export function emptyDraft(): FormDraft {
   return {
     title: "Untitled Form",
     description: "",
-    clientForm: { name: "Client form", description: "", questions: [] },
+    clientForm: { name: "", description: "", questions: [] },
     labForm: { name: "Lab form", description: "", questions: [] },
     calculations: [],
   };

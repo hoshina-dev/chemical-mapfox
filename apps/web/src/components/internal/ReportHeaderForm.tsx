@@ -215,7 +215,10 @@ export function ReportHeaderForm({
               <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
                 {t("order")}
               </Text>
-              {hinted("orderNumber", hints.orderNumber, 50)}
+              <SimpleGrid cols={2} spacing="sm">
+                {hinted("reportNumber", hints.reportNumber, 50)}
+                {hinted("orderNumber", hints.orderNumber, 50)}
+              </SimpleGrid>
               <SimpleGrid cols={2} spacing="sm">
                 {hinted("receivedAt", hints.receivedAt, 50)}
                 {hinted("startedAt", hints.startedAt, 50)}

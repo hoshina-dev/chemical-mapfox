@@ -31,6 +31,7 @@ const ev = (
   }) as TicketEvent;
 
 const ticket = {
+  marcinOrder: "29/26",
   marcinClientSample: "Z/4/26",
   receivedAt: "2026-12-02T09:00:00Z",
   experiments: [
@@ -100,6 +101,10 @@ describe("reportHints", () => {
       sources: ["Moisture finished", "Completed"],
     });
     expect(h.issuedAt).toEqual([{ value: "11.12.2026", sources: ["Today"] }]);
+  });
+
+  it("offers the ticket's sequence number as the report number", () => {
+    expect(h.reportNumber).toEqual([{ value: "29/26", sources: ["This"] }]);
   });
 
   it("offers the ticket's order number first, then the client's others", () => {

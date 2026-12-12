@@ -1,11 +1,11 @@
-import { Button, Container, Group, Stack, Text, Title } from "@mantine/core";
+import { Container, Group, Stack, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AsyncPanel } from "@/components/async/AsyncPanel";
 import { PanelSkeleton } from "@/components/async/PanelSkeleton";
 import { SampleClientFormEditor } from "@/components/experiment/builder/SampleClientFormEditor";
+import { LinkButton } from "@/components/links";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getSampleType, ExperimentManagerError } from "@/lib/experiment-manager/client";
 import { isFixedSampleQuestion } from "@/lib/experiment/sampleForm";
@@ -49,11 +49,10 @@ async function SampleClientFormContent({ params }: { params: Promise<{ sampleId:
             <Title order={2}>
               {sample.name}: {t("title")}
             </Title>
-            <Button variant="subtle" component={Link} href={sampleOnboardingPath(sampleId)}>
+            <LinkButton variant="subtle" href={sampleOnboardingPath(sampleId)}>
               {t("back")}
-            </Button>
+            </LinkButton>
           </Group>
-          <Text c="dimmed">{t("subtitle")}</Text>
         </Stack>
         <SampleClientFormEditor
           sampleId={sampleId}

@@ -389,7 +389,7 @@
         "submit": "Submit request",
         "missingRequired": "Fill in all required fields before submitting",
         "requestedLabel": "{count, plural, one {Requested method} other {Requested methods}}",
-        "sampleTitle": "About you and the sample"
+        "clientTitle": "Client details"
       },
       "errors": {
         "noOrganization": "You aren't a member of any organization yet, so this experiment can't be requested. Join an organization and try again.",
@@ -618,10 +618,9 @@
         "emptyTemplates": "No templates yet for this sample. Create the first one.",
         "reportForm": "Report form",
         "noReportTemplate": "* No report template",
-        "clientFormTitle": "Client form",
-        "clientFormHint": "Asked once per request, before each method's own questions: {fixed} fixed questions printed on the report, {own} of this sample's own.",
-        "clientFormEdit": "Edit client form",
-        "clientFormNeedsReport": "* Save the report form first; the sample's own questions are stored with it."
+        "clientFormTitle": "Sample client form",
+        "clientFormHint": "Asked once per sample request.",
+        "clientFormEdit": "Edit client form"
       }
     },
     "registerSample": {
@@ -748,6 +747,7 @@
       "clientAddressHint": "One line per printed line, up to 4",
       "clientTaxId": "NIP",
       "order": "Order",
+      "reportNumber": "Report number",
       "orderNumber": "Order number",
       "receivedAt": "Sample received",
       "startedAt": "Testing started",
@@ -791,9 +791,8 @@
     },
     "sampleClientForm": {
       "title": "Client form",
-      "subtitle": "Asked once per request of this sample, before each method's own questions.",
-      "fixedTitle": "Every sample asks",
-      "fixedHint": "The report prints these answers, so they cannot be changed or removed.",
+      "fixedTitle": "Client details",
+      "fixedHint": "For report's Zleceniodawca",
       "back": "Back to sample",
       "save": "Save",
       "saved": "Saved",
@@ -1447,8 +1446,8 @@
             "body": "While a method is in progress, several technicians can edit its lab form at once. You see who else is present (avatar and name on hover). When someone focuses a field, it is soft-locked for others — highlighted and disabled so you do not type over them — but values stay readable as they update live.\n\nEdits stream between open tabs and autosave to the experiment-manager. Clearing a field is intentional: empty the control so the stored value is removed. Identity is per browser tab, so two tabs for the same person do not steal each other’s locks."
           },
           "tabs": {
-            "heading": "Lab form, client intake, and calculations",
-            "body": "Each method shows three tabs: Lab form (editable in progress), Client intake (the requester’s answers, always read-only), and Calculations (formulas and results).\n\nUse the buttons above the form to switch between the ticket's methods."
+            "heading": "Lab form, calculations, and client intake",
+            "body": "Each method shows three tabs: Lab form (editable in progress), Calculations (formulas and results), and Client intake (the requester’s answers, always read-only).\n\nUse the buttons above the form to switch between the ticket's methods."
           }
         }
       },

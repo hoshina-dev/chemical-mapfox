@@ -18,7 +18,6 @@ import {
   type FormDoc,
   initialAnswersFor,
   QuestionField,
-  type Question,
   RepeatableGroupField,
   validateAnswers,
 } from "@repo/forms";
@@ -28,6 +27,7 @@ import { useMemo, useState } from "react";
 
 import { requestExperimentAction } from "@/app/actions/experiment-request";
 import { myExperimentDetailPath } from "@/lib/experiment/routes";
+import { isFixedSampleQuestion } from "@/lib/experiment/sampleForm";
 import { formatAnswerIssue } from "@/lib/forms/answerIssues";
 
 /** One repeatable-group child's answers, one entry per repetition. */
@@ -52,8 +52,17 @@ interface RequestExperimentFormProps {
   canRequest: boolean;
 }
 
-/** The sample form's key among the sections (methods are keyed by template id). */
+/** The sample form's answers key (methods are keyed by template id). */
 const SAMPLE = "sample";
+
+/** One card: `answers` is whose answers it edits (the sample's two cards share one). */
+interface Section {
+  key: string;
+  answers: string;
+  title: string;
+  description?: string;
+  questions: FormDoc["questions"];
+}
 
 /**
  * One request = one physical sample with the methods ticked in the catalogue:
@@ -79,37 +88,51 @@ export function RequestExperimentForm({
     ],
     [methods, templateId, initialMethods],
   );
-  // The sample's questions first (asked once), then each method's own.
-  const sample = useMemo<RequestMethod>(
-    () => ({ id: SAMPLE, title: t("sampleTitle"), clientForm: sampleForm }),
-    [sampleForm, t],
-  );
-  const sections = useMemo(
+  // Asked once: the client, then the sample's own questions; then each method's own.
+  const sections = useMemo<Section[]>(
     () =>
-      [sample, ...chosen]
-        .map((m) => ({ method: m, questions: m.clientForm.questions }))
-        .filter((s) => s.questions.length > 0),
-    [sample, chosen],
+      [
+        {
+          key: "client",
+          answers: SAMPLE,
+          title: t("clientTitle"),
+          questions: sampleForm.questions.filter((q) => isFixedSampleQuestion(q.id)),
+        },
+        {
+          key: SAMPLE,
+          answers: SAMPLE,
+          title: sampleForm.name,
+          description: sampleForm.description,
+          questions: sampleForm.questions.filter((q) => !isFixedSampleQuestion(q.id)),
+        },
+        ...chosen.map((m) => ({
+          key: m.id,
+          answers: m.id,
+          title: m.clientForm.name.trim() || m.title,
+          description: m.clientForm.description,
+          questions: m.clientForm.questions,
+        })),
+      ].filter((s) => s.questions.length > 0),
+    [sampleForm, chosen, t],
   );
 
   // Answers per method id, so methods asking the same question id keep their own.
-  const [answers, setAnswers] = useState<Record<string, FormAnswers>>(() =>
-    Object.fromEntries(
-      [sample, ...chosen].map((m) => [m.id, initialAnswersFor(m.clientForm.questions)]),
-    ),
-  );
+  const [answers, setAnswers] = useState<Record<string, FormAnswers>>(() => ({
+    [SAMPLE]: initialAnswersFor(sampleForm.questions),
+    ...Object.fromEntries(chosen.map((m) => [m.id, initialAnswersFor(m.clientForm.questions)])),
+  }));
   const [issues, setIssues] = useState<Record<string, AnswerIssue[]>>({});
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // One key per form: if a response is lost and the client submits again, experiment-manager
   // returns the ticket the first attempt made instead of creating a second one.
   const [requestKey] = useState(() => crypto.randomUUID());
-  const allIssues = sections.flatMap(({ method }) =>
-    (issues[method.id] ?? []).map((issue) => ({ method, issue })),
+  const allIssues = sections.flatMap((section) =>
+    (issues[section.key] ?? []).map((issue) => ({ section, issue })),
   );
-  const fieldErrorsFor = (methodId: string) => {
+  const fieldErrorsFor = (key: string) => {
     const errors: Record<string, string> = {};
-    for (const issue of issues[methodId] ?? []) {
+    for (const issue of issues[key] ?? []) {
       errors[issue.path] ??= formatAnswerIssue(tIssue, issue);
     }
     return errors;
@@ -119,16 +142,11 @@ export function RequestExperimentForm({
     setAnswers((prev) => ({ ...prev, [methodId]: update(prev[methodId] ?? {}) }));
     if (allIssues.length > 0) setIssues({});
   };
-  const done = (methodId: string, questions: Question[]) =>
-    validateAnswers(questions, answers[methodId] ?? {}).length === 0;
 
   async function submit() {
     if (pending || !canRequest) return;
     const found = Object.fromEntries(
-      sections.map(({ method, questions }) => [
-        method.id,
-        validateAnswers(questions, answers[method.id] ?? {}),
-      ]),
+      sections.map((s) => [s.key, validateAnswers(s.questions, answers[s.answers] ?? {})]),
     );
     setIssues(found);
     if (Object.values(found).some((list) => list.length > 0)) return;
@@ -174,24 +192,20 @@ export function RequestExperimentForm({
             multiple
             variant="separated"
             radius="md"
-            defaultValue={sections.map((s) => s.method.id)}
+            defaultValue={sections.map((s) => s.key)}
           >
-            {sections.map(({ method, questions }) => {
-              const complete = done(method.id, questions);
-              const values = answers[method.id] ?? {};
-              const fieldErrors = fieldErrorsFor(method.id);
+            {sections.map(({ key, answers: owner, title, description, questions }) => {
+              const values = answers[owner] ?? {};
+              const fieldErrors = fieldErrorsFor(key);
               return (
-                <Accordion.Item
-                  key={method.id}
-                  value={method.id}
-                  style={{
-                    borderColor: complete
-                      ? undefined
-                      : "var(--mantine-color-red-filled)",
-                  }}
-                >
+                <Accordion.Item key={key} value={key}>
                   <Accordion.Control>
-                    <Text fw={500}>{method.title}</Text>
+                    <Text fw={500}>{title}</Text>
+                    {description && (
+                      <Text size="sm" c="dimmed">
+                        {description}
+                      </Text>
+                    )}
                   </Accordion.Control>
                   <Accordion.Panel>
                     <fieldset
@@ -207,7 +221,7 @@ export function RequestExperimentForm({
                               values={values}
                               errors={fieldErrors}
                               onChange={(childId, i, value) =>
-                                edit(method.id, (prev) => {
+                                edit(owner, (prev) => {
                                   const column = Array.isArray(prev[childId])
                                     ? [...(prev[childId] as RepeatableColumn)]
                                     : [];
@@ -223,7 +237,7 @@ export function RequestExperimentForm({
                               value={values[q.id]}
                               error={fieldErrors[q.id]}
                               onChange={(value) =>
-                                edit(method.id, (prev) => ({ ...prev, [q.id]: value }))
+                                edit(owner, (prev) => ({ ...prev, [q.id]: value }))
                               }
                             />
                           ),
@@ -248,9 +262,9 @@ export function RequestExperimentForm({
             }
           >
             <List size="sm">
-              {allIssues.map(({ method, issue }) => (
-                <List.Item key={`${method.id}:${issue.path}:${issue.code}`}>
-                  {method.title}:{" "}
+              {allIssues.map(({ section, issue }) => (
+                <List.Item key={`${section.key}:${issue.path}:${issue.code}`}>
+                  {section.title}:{" "}
                   {issue.code === "required" ? issue.label : formatAnswerIssue(tIssue, issue)}
                 </List.Item>
               ))}

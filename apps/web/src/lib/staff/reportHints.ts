@@ -21,6 +21,7 @@ export interface HintLabels {
 }
 
 export interface ReportHints {
+  reportNumber: Hint[];
   orderNumber: Hint[];
   receivedAt: Hint[];
   startedAt: Hint[];
@@ -86,6 +87,8 @@ export function reportHints(
   );
 
   return {
+    // both numbers come from marcin_records
+    reportNumber: collect([[ticket.marcinOrder, labels.thisTicket]]),
     orderNumber: collect([
       [ticket.marcinClientSample, labels.thisTicket],
       ...[...clientOrderNumbers]

@@ -83,6 +83,7 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
     description: sample?.description ?? "",
     orderPurpose: "",
     sampledBy: "",
+    reportNumber: ticket.marcinOrder,
     orderNumber: ticket.marcinClientSample,
     receivedAt: first(hints.receivedAt),
     startedAt: first(hints.startedAt),
@@ -99,10 +100,10 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
   return (
     <Stack gap="lg">
       <Breadcrumbs items={crumbs} />
-      {/* The report's number (Z/n/yy); n/yy is internal only. */}
+      {/* The report's number (n/yy), printed after SPRAWOZDANIE Z BADAŃ NR. */}
       <Stack gap={4}>
         <Title order={2}>
-          {ticket.marcinClientSample ? `${t("title")} · ${ticket.marcinClientSample}` : t("title")}
+          {ticket.marcinOrder ? `${t("title")} · ${ticket.marcinOrder}` : t("title")}
         </Title>
         <Text c="dimmed">{t("subtitle")}</Text>
       </Stack>
