@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { FormDoc } from "@repo/forms";
+
 import type { LoadedTemplate } from "@/lib/experiment/templates";
 import { logHandledError } from "@/lib/log/handled";
 import {
@@ -76,6 +78,8 @@ export interface RequestTemplates {
   template: LoadedTemplate;
   /** The sample type's templates shown on the web, `template` included. */
   methods: LoadedTemplate[];
+  /** Asked once per request, before the methods' own questions. */
+  sampleForm: FormDoc;
 }
 
 /**
@@ -104,6 +108,7 @@ export async function loadRequestTemplate(
     sampleName: sample.name,
     template: templateToLoaded(tpl),
     methods: siblings.filter((m) => m.isVisibleOnWeb).map(templateToLoaded),
+    sampleForm: sample.clientForm,
   };
 }
 

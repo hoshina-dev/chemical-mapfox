@@ -178,7 +178,20 @@ const reportPublishedAt = (t: StTicket) =>
 
 // --- wire shapes ---------------------------------------------------------------
 
-const sampleTypeWire = ({ reportPdf: _pdf, ...st }: StSampleType) => st;
+// The questions every sample's client form starts with (experiment-manager adds them).
+const SAMPLE_FORM = {
+  name: "Client form",
+  questions: [
+    { id: "client_name", type: "string", label: "Zleceniodawca (firma lub imię i nazwisko)", required: true },
+    { id: "client_street", type: "string", label: "Ulica", required: true },
+    { id: "client_house_number", type: "string", label: "Numer domu / lokalu", required: true },
+    { id: "client_postal_code", type: "string", label: "Kod pocztowy", required: true },
+    { id: "client_city", type: "string", label: "Miejscowość", required: true },
+    { id: "client_tax_id", type: "string", label: "NIP" },
+  ],
+};
+
+const sampleTypeWire = ({ reportPdf: _pdf, ...st }: StSampleType) => ({ ...st, clientForm: SAMPLE_FORM });
 
 function summaryWire(t: StTicket) {
   return {
@@ -199,12 +212,18 @@ function summaryWire(t: StTicket) {
     reportPublishedAt: reportPublishedAt(t),
     updatedAt: t.updatedAt,
     methods: t.experiments.map((e) => e.templateName),
+    marcinOrder: "1/26",
+    marcinClientSample: "Z/1/26",
   };
 }
 
 function ticketWire(t: StTicket) {
   return {
     ...summaryWire(t),
+    sampleForm: SAMPLE_FORM,
+    sampleAnswers:
+      (t.events.find((e) => e.type === "ticket.requested")?.data as { sampleAnswers?: Json })
+        ?.sampleAnswers ?? {},
     experiments: t.experiments.map((e) => ({
       ...e,
       status: experimentStatus(e),
@@ -839,7 +858,11 @@ async function tickets(ctx: StubContext, actor: string): Promise<boolean> {
         updatedAt: at,
       });
     }
-    event(row, "ticket.requested", actor, null, key ? { experimentTemplateIds: ids, requestKey: key } : { experimentTemplateIds: ids });
+    event(row, "ticket.requested", actor, null, {
+      experimentTemplateIds: ids,
+      ...(key ? { requestKey: key } : {}),
+      ...(body.sampleAnswers ? { sampleAnswers: body.sampleAnswers } : {}),
+    });
     store.tickets.push(row);
     return ctx.json(201, ticketWire(row));
   }
@@ -908,8 +931,8 @@ async function tickets(ctx: StubContext, actor: string): Promise<boolean> {
     event(t, "ticket.closed", actor, null, reason ? { reason } : {});
     return ctx.json(200, ticketWire(t));
   }
-  if (path[2] === "report" && path.length === 4 && path[3] === "preview" && method === "GET") {
-    // What publishing would issue now: nothing recorded.
+  if (path[2] === "report" && path.length === 4 && path[3] === "preview" && (method === "GET" || method === "POST")) {
+    // What publishing would issue now (POST: with the report header): nothing recorded.
     const st = sampleType(t.sampleTypeId);
     if (status !== "COMPLETED" && status !== "CLOSED")
       throw conflict("ticket is not completed");

@@ -6,25 +6,27 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { closeTicketAction, publishReportAction } from "@/app/actions/experiment";
+import { closeTicketAction } from "@/app/actions/experiment";
+import { LinkButton } from "@/components/links";
 
 /**
- * Ticket-level staff actions: preview and publish the report (COMPLETED or CLOSED). The first
- * publish closes the ticket and releases the report to the client; publishing again issues
- * an updated version. Cancel (with a reason) an open ticket.
+ * Ticket-level staff actions: open the report page (COMPLETED or CLOSED) to fill in its
+ * header and publish it there. The first publish closes the ticket and releases the report
+ * to the client; publishing again issues an updated version. Cancel (with a reason) an open
+ * ticket.
  */
 export function TicketActions({
   contextId,
   status,
   published,
-  previewHref,
+  publishHref,
 }: {
   contextId: string;
   status: string;
   /** Whether the report is already published (it can then be downloaded). */
   published: boolean;
-  /** What publishing would issue now (nothing recorded, no email). */
-  previewHref: string;
+  /** The report header form beside the report preview, where staff publish. */
+  publishHref: string;
 }) {
   const t = useTranslations("staff.lifecycle.ticket");
   const router = useRouter();
@@ -63,22 +65,9 @@ export function TicketActions({
         )}
         <Group gap="sm">
           {canPublish && (
-            <>
-              <Button component="a" href={previewHref} target="_blank" rel="noreferrer" variant="default">
-                {t("preview")}
-              </Button>
-              <Button
-                loading={isPending}
-                variant={published ? "light" : "filled"}
-                onClick={() => {
-                  // The first publish closes the ticket and emails the client: confirm every time.
-                  if (!window.confirm(t(published ? "republishConfirm" : "publishConfirm"))) return;
-                  run(() => publishReportAction(contextId));
-                }}
-              >
-                {t(published ? "republish" : "publish")}
-              </Button>
-            </>
+            <LinkButton href={publishHref} variant={published ? "light" : "filled"}>
+              {t(published ? "updateReport" : "reviewReport")}
+            </LinkButton>
           )}
           {canCancel && (
             <Button variant="subtle" color="red" onClick={cancelModal.open}>

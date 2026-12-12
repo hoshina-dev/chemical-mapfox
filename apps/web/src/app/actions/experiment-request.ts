@@ -23,6 +23,8 @@ interface RequestExperimentInput {
   values: Record<string, FormAnswers>;
   /** Made once per request form: a retry of this request returns the same ticket. */
   requestKey: string;
+  /** Answers to the sample type's client form (asked once per ticket, not per method). */
+  sampleAnswers?: FormAnswers;
 }
 
 const REQUEST_KEY = /^[A-Za-z0-9-]{8,200}$/;
@@ -67,6 +69,19 @@ export async function requestExperimentAction(
   if (problems.length > 0) {
     return { success: false, error: `${t("submitFailed")}\n${problems.join("\n")}` };
   }
+  const sample = FormAnswers.safeParse(input.sampleAnswers ?? {});
+  if (!sample.success) {
+    return { success: false, error: tIssue("invalidPayload") };
+  }
+  const sampleIssues = validateAnswers(resolved.sampleForm.questions, sample.data, {
+    rejectUnknownFields: true,
+  });
+  if (sampleIssues.length > 0) {
+    return {
+      success: false,
+      error: `${t("submitFailed")}\n${formatAnswerIssues(tIssue, sampleIssues)}`,
+    };
+  }
 
   try {
     const requestKey = REQUEST_KEY.test(input.requestKey) ? input.requestKey : undefined;
@@ -76,6 +91,7 @@ export async function requestExperimentAction(
       organizationId: CHEMFOX_ORG_ID,
       experimentTemplateIds: chosen.map((m) => m.id),
       clientAnswers: answers,
+      sampleAnswers: sample.data,
     }, requestKey);
     revalidatePath(myExperimentsPath());
     return { success: true, data: { contextId: ticket.id } };

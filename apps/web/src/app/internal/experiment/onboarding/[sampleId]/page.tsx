@@ -1,4 +1,4 @@
-import { Alert, Container, Group, Stack, Text, Title } from "@mantine/core";
+import { Alert, Card, Container, Group, Stack, Text, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
 
 import { SampleTemplatesTable } from "@/components/experiment/builder/SampleTemplatesTable";
@@ -10,6 +10,7 @@ import {
   newTemplatePath,
   onboardingPath,
   reportFormPath,
+  sampleClientFormPath,
 } from "@/lib/internal/routes";
 import { getSampleType, hasReportForm, listTemplates } from "@/lib/experiment-manager/client";
 import { toTemplateSummary } from "@/lib/experiment-manager/mappers";
@@ -119,6 +120,22 @@ async function SampleOnboardingPageContent({
           <Alert color="red" variant="light" title={t("loadErrorTitle")}>
             {loadError}
           </Alert>
+        )}
+
+        {data && (
+          <Card withBorder radius="md" padding="lg">
+            <Group justify="space-between" wrap="nowrap">
+              <Stack gap={2}>
+                <Text fw={600}>{t("sample.clientFormTitle")}</Text>
+                <Text size="sm" c="dimmed">
+                  {t("sample.clientFormHint")}
+                </Text>
+              </Stack>
+              <LinkButton href={sampleClientFormPath(sampleId)} variant="default">
+                {t("sample.clientFormEdit")}
+              </LinkButton>
+            </Group>
+          </Card>
         )}
 
         {data && data.templates.length === 0 && !loadError && (

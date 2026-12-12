@@ -23,7 +23,8 @@ Feature: Request an experiment
     And I expand the "Coal" specimen
     And I request the experiment "Proximate analysis"
     Then I should be on the request form for "Proximate analysis"
-    When I fill in the "Sample description" field with "Dark anthracite briquettes, 2 kg"
+    When I fill in my details as the client
+    And I fill in the "Sample description" field with "Dark anthracite briquettes, 2 kg"
     And I submit the request
     Then I should land on my experiment workspace
     And the lab receives my request for "Proximate analysis" with "Dark anthracite briquettes, 2 kg"

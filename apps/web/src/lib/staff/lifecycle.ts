@@ -17,6 +17,7 @@ import {
   finishExperiment,
   getTicketText,
   publishReport,
+  type ReportHeader,
   receiveTicket,
   reopenExperiment,
   experimentManagerMessage,
@@ -81,8 +82,8 @@ export const close = (actor: string, ticketId: string, reason?: string) =>
   run("closeTicket", ticketId, "closeFailed", () => closeTicket(actor, ticketId, reason));
 
 /** Publish the report: staff and the requester can download it (COMPLETED or CLOSED tickets). */
-export const publish = (actor: string, ticketId: string) =>
-  run("publishReport", ticketId, "publishFailed", () => publishReport(actor, ticketId));
+export const publish = (actor: string, ticketId: string, header?: ReportHeader) =>
+  run("publishReport", ticketId, "publishFailed", () => publishReport(actor, ticketId, header));
 
 // --- finish: calculate in the browser, then finish with the results --------------
 

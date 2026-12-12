@@ -33,16 +33,21 @@ beforeEach(() => {
     sampleId: "coal",
     sampleName: "Coal",
     methods: [method("ash", "Ash", 100), method("moisture", "Moisture", 50)],
+    sampleForm: {
+      name: "Client form",
+      questions: [{ id: "order_purpose", type: "string", label: "Cel zlecenia", config: { maxLength: 10 } }],
+    },
   } as never);
   vi.mocked(createTicket).mockResolvedValue({ id: "ticket-1" } as never);
 });
 
-const request = (values: unknown) =>
+const request = (values: unknown, sampleAnswers?: unknown) =>
   requestExperimentAction({
     templateId: "ash",
     templateIds: ["ash", "moisture"],
     values: values as never,
     requestKey: "request-key-1",
+    sampleAnswers: sampleAnswers as never,
   });
 
 it("stores each method's own answer to a question id both methods ask", async () => {
@@ -66,4 +71,16 @@ it("refuses answers for a method that was not requested", async () => {
   const result = await request({ ash: { mass: 1 }, moisture: { mass: 1 }, other: { mass: 1 } });
   expect(result).toEqual({ success: false, error: "invalidPayload" });
   expect(createTicket).not.toHaveBeenCalled();
+});
+
+it("sends the sample's answers once, checked against the sample's client form", async () => {
+  const ok = await request({ ash: { mass: 1 }, moisture: { mass: 1 } }, { order_purpose: "Own use" });
+  expect(ok.success).toBe(true);
+  expect(vi.mocked(createTicket).mock.calls[0][1].sampleAnswers).toEqual({ order_purpose: "Own use" });
+
+  const tooLong = await request({ ash: { mass: 1 }, moisture: { mass: 1 } }, { order_purpose: "x".repeat(11) });
+  expect(tooLong.success).toBe(false);
+  const unknown = await request({ ash: { mass: 1 }, moisture: { mass: 1 } }, { grain: "fine" });
+  expect(unknown.success).toBe(false);
+  expect(createTicket).toHaveBeenCalledTimes(1);
 });

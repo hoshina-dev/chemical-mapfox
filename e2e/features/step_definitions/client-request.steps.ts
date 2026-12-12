@@ -127,6 +127,22 @@ When(
   },
 );
 
+// The client form every sample asks first: who the client is (Zleceniodawca).
+When("I fill in my details as the client", async function (this: ChemFoxWorld) {
+  const details: [string, string][] = [
+    ["Zleceniodawca (firma lub imię i nazwisko)", "Węglo-Smyk Sp. z o.o."],
+    ["Ulica", "ul. Dworcowa"],
+    ["Numer domu / lokalu", "64"],
+    ["Kod pocztowy", "41-404"],
+    ["Miejscowość", "Mysłowice"],
+  ];
+  for (const [label, value] of details) {
+    const field = this.page.getByLabel(label).first();
+    await field.waitFor({ state: "visible", timeout: 15_000 });
+    await field.fill(value);
+  }
+});
+
 When("I submit the request", async function (this: ChemFoxWorld) {
   await this.page
     .getByRole("button", { name: "Submit request" })

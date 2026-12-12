@@ -18,6 +18,10 @@ function button(world: ChemFoxWorld, name: string): Locator {
   return world.page.getByRole("button", { name, exact: true });
 }
 
+function link(world: ChemFoxWorld, name: string): Locator {
+  return world.page.getByRole("link", { name, exact: true });
+}
+
 async function visible(locator: Locator): Promise<boolean> {
   return locator
     .first()
@@ -154,6 +158,13 @@ When(
     this.page.on("dialog", (dialog) => {
       dialog.accept().catch(() => {});
     });
+    // The workspace links to the report page (header + preview), which publishes.
+    await clickUntil(this, link(this, "Review report"), () =>
+      button(this, "Publish report and close").isVisible(),
+    );
+    // Publish stays disabled until someone authorizes the report.
+    await this.page.getByRole("combobox", { name: "Authorized by" }).fill("Jan Kowalski");
+    await this.page.getByRole("combobox", { name: "Role" }).fill("Kierownik Laboratorium");
     await clickUntil(this, button(this, "Publish report and close"), async () =>
       Boolean(findTicket(contextId)?.events.some((e) => e.type === "ticket.report_published")),
     );
@@ -208,7 +219,7 @@ Then(
   "I should not be able to publish the report",
   async function (this: ChemFoxWorld) {
     await button(this, "Cancel ticket").first().waitFor({ state: "visible", timeout: 30_000 });
-    assert.equal(await button(this, "Publish report and close").count(), 0);
+    assert.equal(await link(this, "Review report").count(), 0);
   },
 );
 

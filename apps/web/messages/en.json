@@ -388,7 +388,8 @@
         "noIntake": "None of these methods needs input from you. Check the list above and submit your request.",
         "submit": "Submit request",
         "missingRequired": "Fill in all required fields before submitting",
-        "requestedLabel": "{count, plural, one {Requested method} other {Requested methods}}"
+        "requestedLabel": "{count, plural, one {Requested method} other {Requested methods}}",
+        "clientTitle": "Client details"
       },
       "errors": {
         "noOrganization": "You aren't a member of any organization yet, so this experiment can't be requested. Join an organization and try again.",
@@ -616,7 +617,10 @@
         "loadSampleFallback": "Failed to load sample.",
         "emptyTemplates": "No templates yet for this sample. Create the first one.",
         "reportForm": "Report form",
-        "noReportTemplate": "* No report template"
+        "noReportTemplate": "* No report template",
+        "clientFormTitle": "Sample client form",
+        "clientFormHint": "Asked once per sample request.",
+        "clientFormEdit": "Edit client form"
       }
     },
     "registerSample": {
@@ -670,22 +674,35 @@
       "saving": "Saving…",
       "saved": "Saved",
       "notSaved": "This change cannot be saved, so it was undone.",
-      "notShownTitle": "Not offered to clients yet",
       "sampleNotShown": "This sample type is hidden.",
       "showSample": "Show sample types",
-      "readyToShow": "In the report: ready to show",
-      "needsRow": "Add a row to the report first",
       "showMethods": "Show methods on the web",
       "loadError": "Could not draw the report preview.",
       "previewHint": "Preview with sample values. It updates after each change.",
-      "results": "Add results",
-      "method": "Method",
       "noResults": "This method has no results to print.",
-      "added": "{result} (in the table)",
-      "table": "Results table",
-      "emptyTable": "No rows yet. Pick a method above and click a result to add it.",
-      "labelPlaceholder": "Label (printed when a method has several rows)",
-      "unit": "Unit"
+      "table": "Report table",
+      "labelPlaceholder": "Printed label",
+      "unit": "Unit",
+      "lockedRow": "Shown on the web: hide the method to remove this row",
+      "oneRow": "1 row · one line",
+      "manyRows": "{count} rows · heading + labels",
+      "hidden": "hidden from clients",
+      "shownNeedsRow": "Shown to clients: needs at least one row.",
+      "labelFor": "Label for {result}",
+      "unitFor": "Unit for {result}",
+      "labelRequired": "Needs a label",
+      "addResult": "Add result",
+      "searchResults": "Search results",
+      "noMatch": "No match",
+      "sources": {
+        "title": "In a published report:",
+        "sample": "Badany obiekt, Opis próbki: the sample type’s name and description",
+        "order": "Numer zlecenia and the report number: given automatically (Z/n/yy)",
+        "dates": "Dates: from the ticket’s steps (check-in, starts, finishes), checked by staff when publishing",
+        "staff": "Cel zlecenia, Próbka pobrana przez, Stan próbki, Metoda pobrania, Plan nr, Data pobrania, Autoryzował: staff, when publishing",
+        "results": "Results: each method’s calculated values",
+        "client": "Zleceniodawca: comes from the client form"
+      }
     },
     "lifecycle": {
       "forbidden": "Only lab staff can do this.",
@@ -707,16 +724,80 @@
       "ticket": {
         "title": "Ticket",
         "publish": "Publish report and close",
+        "reviewReport": "Review report",
+        "updateReport": "Update report",
         "cancel": "Cancel ticket",
         "dismiss": "Back",
         "cancelTitle": "Cancel ticket",
         "cancelReason": "Reason",
         "cancelConfirm": "Cancel ticket",
-        "preview": "Preview report",
         "republish": "Publish updated report",
         "publishConfirm": "Publish the report and close the ticket? The client can then view and download it and is emailed that the ticket is closed.",
         "republishConfirm": "Publish an updated report from the current data? The client sees the new version; no email is sent."
       }
+    },
+    "reportHeader": {
+      "title": "Report",
+      "listing": "Experiments",
+      "notFound": "Ticket not found.",
+      "client": "Client",
+      "requestedBy": "Requested by {who}",
+      "clientName": "Name",
+      "clientAddress": "Address",
+      "clientAddressHint": "One line per printed line, up to 4",
+      "clientTaxId": "NIP",
+      "order": "Order",
+      "reportNumber": "Report number",
+      "orderNumber": "Order number",
+      "receivedAt": "Sample received",
+      "startedAt": "Testing started",
+      "finishedAt": "Testing finished",
+      "issuedAt": "Report issued",
+      "datesHint": "Free text, printed as written.",
+      "sample": "Sample",
+      "sampleCondition": "Sample condition",
+      "samplingMethod": "Sampling method",
+      "samplingPlan": "Sampled per plan no.",
+      "sampledAt": "Sampling date",
+      "notGiven": "Nie podano",
+      "back": "Back to ticket",
+      "previewHint": "Preview with this header. It updates after each change.",
+      "noClientInfo": "* No client information",
+      "sampleType": "Tested object",
+      "description": "Sample description",
+      "hint": {
+        "requested": "Requested",
+        "received": "Sample checked in (QR)",
+        "started": "{method} started",
+        "finished": "{method} finished",
+        "completed": "All methods finished",
+        "published": "Report issued earlier",
+        "today": "Today",
+        "thisTicket": "This ticket",
+        "otherTicket": "Another order of this client",
+        "you": "You"
+      },
+      "subtitle": "The top part of this ticket's report. Nothing is saved until you publish.",
+      "authorized": "Authorization",
+      "authorizedBy": "Authorized by",
+      "authorizedRole": "Role",
+      "labManager": "Kierownik Laboratorium",
+      "authorizedMissing": "* Fill in who authorizes the report before publishing",
+      "orderPurpose": "Order purpose",
+      "sampledBy": "Sampled by",
+      "purposeOwn": "Do celów własnych",
+      "conditionOk": "bez zastrzeżeń",
+      "byClient": "Zleceniodawcę"
+    },
+    "sampleClientForm": {
+      "title": "Client form",
+      "fixedTitle": "Client details",
+      "fixedHint": "For report's Zleceniodawca",
+      "back": "Back to sample",
+      "save": "Save",
+      "saved": "Saved",
+      "invalid": "Fix the highlighted questions first.",
+      "saveError": "Could not save the client form."
     }
   },
   "builder": {
@@ -1365,8 +1446,8 @@
             "body": "While a method is in progress, several technicians can edit its lab form at once. You see who else is present (avatar and name on hover). When someone focuses a field, it is soft-locked for others — highlighted and disabled so you do not type over them — but values stay readable as they update live.\n\nEdits stream between open tabs and autosave to the experiment-manager. Clearing a field is intentional: empty the control so the stored value is removed. Identity is per browser tab, so two tabs for the same person do not steal each other’s locks."
           },
           "tabs": {
-            "heading": "Lab form, client intake, and calculations",
-            "body": "Each method shows three tabs: Lab form (editable in progress), Client intake (the requester’s answers, always read-only), and Calculations (formulas and results).\n\nUse the buttons above the form to switch between the ticket's methods."
+            "heading": "Lab form, calculations, and client intake",
+            "body": "Each method shows three tabs: Lab form (editable in progress), Calculations (formulas and results), and Client intake (the requester’s answers, always read-only).\n\nUse the buttons above the form to switch between the ticket's methods."
           }
         }
       },

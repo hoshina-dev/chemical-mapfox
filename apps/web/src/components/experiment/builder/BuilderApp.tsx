@@ -207,7 +207,7 @@ export function BuilderApp({
         />
       </CollapsiblePanel>
 
-      <SectionEditor form={form} path="clientForm" defaultOpen={false} />
+      <SectionEditor form={form} path="clientForm" defaultOpen={false} namePlaceholder={form.values.title} />
       <SectionEditor form={form} path="labForm" defaultOpen={false} />
       <Stack
         gap="md"
