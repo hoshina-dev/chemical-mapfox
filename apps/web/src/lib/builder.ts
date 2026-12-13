@@ -144,6 +144,12 @@ export function compileDishCalculations(
       issues.push(`Dish calculation '${entry.name}' needs a unique identifier.`);
       continue;
     }
+    // A name that reuses a measurement ID or a generated result name (accepted_pair,
+    // final_*) would collide downstream — reject it rather than generate the clash.
+    if (measurements.has(name) || name === ACCEPTED_PAIR_CALC || name.startsWith("final_")) {
+      issues.push(`Dish calculation '${name}' must not reuse a measurement ID or a generated result name.`);
+      continue;
+    }
     seen.add(name);
     const result = generateDishFormula(entry.expression, seriesOf);
     if (result.ok) {

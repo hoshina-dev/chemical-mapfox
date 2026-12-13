@@ -32,7 +32,7 @@ import type {
 import { useTranslations } from "next-intl";
 
 import type { FormDraft } from "@/lib/builder";
-import { generateDishFormula } from "@/lib/forms/dishFormula";
+import { ACCEPTED_PAIR_CALC, generateDishFormula } from "@/lib/forms/dishFormula";
 
 /**
  * Authoring for a dish run. The measurements taken from
@@ -64,6 +64,36 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
   const measurements = measurementsOf(labForm);
 
   const dishCalcs: DishCalculation[] = dishRun?.calculations ?? [];
+
+  const measurementIds = new Set(measurements.map((m) => m.id).filter(Boolean));
+  const isReservedName = (name: string) =>
+    name === ACCEPTED_PAIR_CALC || name.startsWith("final_");
+
+  /**
+   * A dish calculation's name must be its own: not a measurement id, a generated
+   * result name (accepted_pair, final_*), or another calculation. A collision would
+   * put the same value in the pickers below twice, which Mantine rejects, so block it
+   * here instead of letting the editor crash.
+   */
+  const nameError = (index: number): string | undefined => {
+    const name = dishCalcs[index]?.name.trim() ?? "";
+    if (name === "") return undefined;
+    if (measurementIds.has(name) || isReservedName(name))
+      return t("error.nameTaken", { name });
+    if (dishCalcs.some((calc, i) => i !== index && calc.name.trim() === name))
+      return t("error.nameTaken", { name });
+    return undefined;
+  };
+
+  // Names safe to offer as comparable series: unique, and never one that collides
+  // (a collision is flagged on its own field and must not duplicate an option value).
+  const calcOptionNames = [
+    ...new Set(
+      dishCalcs
+        .map((calc) => calc.name.trim())
+        .filter((name) => name !== "" && !measurementIds.has(name) && !isReservedName(name)),
+    ),
+  ];
 
   /** Resolve a referenced name to its per-dish series, for the preview. */
   const seriesFor = (index: number) => (name: string) => {
@@ -114,7 +144,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
   const comparableOptions = [
     {
       group: t("finalsFromCalculations"),
-      items: dishCalcs.map((calc) => calc.name.trim()).filter(Boolean),
+      items: calcOptionNames,
     },
     {
       group: t("finalsFromMeasurements"),
@@ -329,6 +359,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                       label={index === 0 ? t("calculationName") : undefined}
                       placeholder={t("calculationNamePlaceholder")}
                       value={calc.name}
+                      error={nameError(index)}
                       onChange={(event) =>
                         renameCalculation(index, event.currentTarget.value)
                       }
@@ -478,9 +509,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
               data={[
                 {
                   group: t("finalsFromCalculations"),
-                  items: dishCalcs
-                    .map((calc) => calc.name.trim())
-                    .filter((name) => name !== ""),
+                  items: calcOptionNames,
                 },
                 {
                   group: t("finalsFromMeasurements"),
