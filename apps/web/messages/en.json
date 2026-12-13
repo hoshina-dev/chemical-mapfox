@@ -1053,7 +1053,8 @@
         "unknownName": "“{name}” is not one of the measurements or an earlier calculation.",
         "dunder": "That is not allowed in a formula.",
         "noReferences": "Refer to at least one measurement or calculation, or the result will not be per dish.",
-        "nameTaken": "“{name}” is already a measurement, calculation, or generated result name. Pick a different name."
+        "nameTaken": "“{name}” is already a measurement, calculation, or generated result name. Pick a different name.",
+        "measurementInvalid": "Use a short name: letters, digits and underscores, starting with a letter or underscore."
       },
       "finals": "Reported result",
       "finalsHint": "The values certified for this sample, each averaged over the pair of dishes that agreed.",

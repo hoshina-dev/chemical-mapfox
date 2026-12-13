@@ -1053,7 +1053,8 @@
         "unknownName": "„{name}” nie jest ani pomiarem, ani wczesniejszym obliczeniem.",
         "dunder": "To nie jest dozwolone w formule.",
         "noReferences": "Odwołaj się do co najmniej jednego pomiaru lub obliczenia, inaczej wynik nie będzie liczony na naczynko.",
-        "nameTaken": "„{name}” jest już pomiarem, obliczeniem lub nazwą generowanego wyniku. Wybierz inną nazwę."
+        "nameTaken": "„{name}” jest już pomiarem, obliczeniem lub nazwą generowanego wyniku. Wybierz inną nazwę.",
+        "measurementInvalid": "Użyj krótkiej nazwy: litery, cyfry i podkreślenia, zaczynając od litery lub podkreślenia."
       },
       "finals": "Wynik raportowany",
       "finalsHint": "Wartosci certyfikowane dla tej próbki, każda uśredniona z pary zgodnych naczynek.",

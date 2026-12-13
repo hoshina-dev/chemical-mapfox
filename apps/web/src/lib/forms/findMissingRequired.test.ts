@@ -14,6 +14,15 @@ describe("findMissingRequired", () => {
     expect(findMissingRequired(questions, { a: "150" })).toEqual([]);
   });
 
+  it("flags a required text field whose answer is only whitespace", () => {
+    const questions: Question[] = [
+      { id: "a", type: "string", label: "Weight", required: true },
+    ];
+    expect(findMissingRequired(questions, { a: "   " })).toEqual([
+      { path: "a", label: "Weight" },
+    ]);
+  });
+
   it("does not flag a falsy-but-valid number answer (0 is a real value)", () => {
     const questions: Question[] = [
       { id: "n", type: "number", label: "Volume", required: true },

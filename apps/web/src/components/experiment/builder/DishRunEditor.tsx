@@ -94,6 +94,22 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
         .filter((name) => name !== "" && !measurementIds.has(name) && !isReservedName(name)),
     ),
   ];
+  // Measurement ids also feed the pickers below, so duplicates crash the same way.
+  const measurementOptionIds = [...measurementIds];
+
+  /**
+   * A measurement's short name (id) must be a valid identifier and unique: two
+   * measurements with the same id would duplicate an option value and crash the pickers.
+   */
+  const measurementError = (index: number): string | undefined => {
+    const id = measurements[index]?.id.trim() ?? "";
+    if (id === "") return undefined;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(id) || id.includes("__"))
+      return t("error.measurementInvalid");
+    if (measurements.some((m, i) => i !== index && m.id.trim() === id))
+      return t("error.nameTaken", { name: id });
+    return undefined;
+  };
 
   /** Resolve a referenced name to its per-dish series, for the preview. */
   const seriesFor = (index: number) => (name: string) => {
@@ -148,7 +164,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
     },
     {
       group: t("finalsFromMeasurements"),
-      items: measurements.map((m) => m.id).filter(Boolean),
+      items: measurementOptionIds,
     },
   ].filter((entry) => entry.items.length > 0);
 
@@ -301,6 +317,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                   label={index === 0 ? t("measurementId") : undefined}
                   placeholder={t("measurementIdPlaceholder")}
                   value={child.id}
+                  error={measurementError(index)}
                   onChange={(event) =>
                     form.setFieldValue(
                       `${childrenPath}.${index}.id`,
@@ -513,7 +530,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                 },
                 {
                   group: t("finalsFromMeasurements"),
-                  items: measurements.map((m) => m.id).filter((id) => id !== ""),
+                  items: measurementOptionIds,
                 },
               ]}
               value={dishRun.finals ?? []}

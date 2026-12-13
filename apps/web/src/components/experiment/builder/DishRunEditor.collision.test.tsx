@@ -56,4 +56,30 @@ describe("DishRunEditor name collision", () => {
     render(<Harness />);
     expect(screen.getByText(/already a measurement/i)).toBeInTheDocument();
   });
+
+  it("does not crash when two measurements share an id", () => {
+    function DupMeasurements() {
+      const draft = collidingDraft();
+      const group = draft.labForm.questions[0];
+      if (group.type === "repeatable-group") {
+        // two measurements both named "m2"
+        group.config.questions[0] = { id: "m2", type: "number", label: "m1" };
+      }
+      // give the dish calc a clean name so only the measurement collision remains
+      draft.labForm.dishRun!.calculations[0] = {
+        name: "Wtr",
+        expression: "(m2 - m3) / m2 * 100",
+      };
+      draft.labForm.dishRun!.rules[0] = {
+        target: "Wtr",
+        label: "Wtr",
+        limit: { kind: "absolute", value: 0.3 },
+        decimals: 1,
+      };
+      draft.labForm.dishRun!.finals = ["Wtr"];
+      const form = useForm<FormDraft>({ initialValues: draft });
+      return <DishRunEditor form={form} />;
+    }
+    expect(() => render(<DupMeasurements />)).not.toThrow();
+  });
 });
