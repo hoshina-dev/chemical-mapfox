@@ -218,6 +218,16 @@ describe("dish calculations for onboarding", () => {
     expect(generated.final_G?.formula).toContain("if accepted_pair else None");
   });
 
+  it("rejects a maxDishes that is not a whole number from 2 to 20", () => {
+    for (const bad of [0, 1, -5, 2.5, 21, 1000]) {
+      const { labForm } = draft([{ name: "G", expression: "(B - C) / D * 100" }], [], ["G"]);
+      labForm.dishRun!.maxDishes = bad;
+      const { generated, issues } = compileDishCalculations(labForm);
+      expect(generated).toEqual({});
+      expect(issues).toEqual([expect.stringContaining("2 to 20")]);
+    }
+  });
+
   it("reports invalid expressions and missing series for the rule and report", () => {
     const { labForm } = draft([{ name: "G", expression: "round(B - C, 2)" }], [], ["G"]);
     const { generated, issues } = compileDishCalculations(labForm);

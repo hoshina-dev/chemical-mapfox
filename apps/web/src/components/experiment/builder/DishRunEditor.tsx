@@ -285,6 +285,10 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
             description={t("maxDishesHint")}
             min={2}
             max={20}
+            step={1}
+            allowDecimal={false}
+            allowNegative={false}
+            clampBehavior="strict"
             value={dishRun.maxDishes}
             onChange={(value) => {
               const max = typeof value === "number" ? value : 8;

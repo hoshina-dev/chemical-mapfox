@@ -122,9 +122,10 @@ export function compileDishCalculations(
   const generated: ExperimentTemplate["calculations"] = {};
   const { dishRun } = labForm;
   if (!dishRun) return { generated, issues };
-  // The builder also caps maxDishes at 20. Pair generation grows quadratically.
-  if (dishRun.maxDishes > 20) {
-    return { generated, issues: ["A dish run supports at most 20 dishes."] };
+  // maxDishes must be a whole number from 2 (a pair to compare) to 20 (pair
+  // generation grows quadratically).
+  if (!Number.isInteger(dishRun.maxDishes) || dishRun.maxDishes < 2 || dishRun.maxDishes > 20) {
+    return { generated, issues: ["A dish run allows a whole number of dishes from 2 to 20."] };
   }
   const group = readDishGroup(labForm);
   if (!group) {
