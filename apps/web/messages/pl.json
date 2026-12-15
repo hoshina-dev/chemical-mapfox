@@ -1077,9 +1077,9 @@
       "steps": [
         "Ustal komórki wejściowe, kolumny obliczeń, tolerancję, jednostki i dokładność wyniku. Wiersze arkusza wykorzystaj jako dane próbne. Nie ustawiaj rzeczywistych pomiarów jako wartości domyślnych formularza.",
         "Użyj jednej powtarzalnej grupy w formularzu laboratoryjnym. Nadaj każdej wypełnianej kolumnie własny identyfikator pola, również numerowi naczynka lub pojemnika, jeżeli zapisuje go arkusz. Numer pozycji w grupie nie przechowuje identyfikatora naczynka. Ustaw liczbę powtórzeń na co najmniej maxDishes i wpisz identyfikator grupy w dishRun.group. Zacznij od dwóch pomiarów i stosuj zasady powtórzeń danej metody.",
-        "Obliczenia dla pojedynczego naczynka umieść w dishRun.calculations. Wyrażenie wykorzystuje identyfikatory pomiarów, nazwy wcześniejszych obliczeń, liczby, operatory +, -, *, / oraz nawiasy. Jeżeli formuła dla naczynka stosuje arkuszowe ROUND, ustaw liczbę miejsc po przecinku w rules.decimals, a w wyrażeniu użyj samego działania. Użyj masy próbki bezpośrednio w mianowniku, jeżeli odpowiada różnicy mas. Kompilator może zabezpieczyć prosty dzielnik przed zerem.",
+        "Obliczenia dla pojedynczego naczynka umieść w dishRun.calculations. Wyrażenie wykorzystuje identyfikatory pomiarów, nazwy wcześniejszych obliczeń, liczby, operatory +, -, *, / oraz nawiasy. Użyj masy próbki bezpośrednio w mianowniku, jeżeli odpowiada różnicy mas. Kompilator może zabezpieczyć prosty dzielnik przed zerem.",
         "W rules.target podaj wynik pojedynczego naczynka, który należy porównać. Ustaw granicę bezwzględną w jednostkach wyniku i liczbę miejsc po przecinku w decimals. Granica jest włącznie. Jeżeli wynik procentowy jest już w skali 0–100, tolerancję w punktach procentowych podaj w tej samej skali.",
-        "W finals podaj wynik pojedynczego naczynka, który należy uśrednić. Pozostaw główne pole calculations puste, jeżeli wszystkie obliczenia pochodzą z serii naczynek. Serwer generuje serie wyników, accepted_pair oraz osobne final_<target> dla każdej średniej. Wynik końcowy powstaje przez uśrednienie wartości pojedynczych naczynek i zaokrąglenie do dokładności odpowiedniej reguły. Pozostaje pusty do chwili zaakceptowania pary."
+        "W finals podaj wynik pojedynczego naczynka, który należy uśrednić. Pozostaw główne pole calculations puste, jeżeli wszystkie obliczenia pochodzą z serii naczynek. Serwer generuje serie wyników, accepted_pair oraz osobne final_<target> dla każdej średniej. Najpierw uśredniane są niezaokrąglone wartości z naczynek, a potem średnia jest zaokrąglana zgodnie z odpowiednią regułą. Jeśli arkusz uśrednia wcześniej zaokrąglone wartości, wskaż tę różnicę i porównaj wyniki w podglądzie na żywo. Wynik końcowy pozostaje pusty do chwili zaakceptowania pary."
       ],
       "example": "Przykład szablonu metody oznaczania ubytku masy. Naczynka są zgodne, gdy ubytki różnią się o nie więcej niż 0,05 g przy dokładności dwóch miejsc po przecinku. Zmienna sprawozdania to final_loss.",
       "readBack": "Odczytaj zapisaną metodę przez get_template i potwierdź nazwy wygenerowanych obliczeń pary i wyniku końcowego. Podaj wykorzystane komórki arkusza i oczekiwane wyniki dla znanych pomiarów. Konfiguracja sprawdza strukturę i odwołania. Uruchom formuły na danych z arkusza w podglądzie kreatora, aby zweryfikować wyniki i granicę tolerancji."
@@ -1439,7 +1439,7 @@
         "sections": {
           "stages": {
             "heading": "Co możesz zrobić",
-            "body": "Zgłoszone — próbki jeszcze nie ma; przejdź do przyjęcia.\n\nPrzyjęte — wybierz metodę i użyj Rozpocznij badanie, aby odblokować jej formularz.\n\nW toku — formularz laboratoryjny metody jest edytowalny; Zakończ badanie liczy wyniki i kończy metodę.\n\nZakończone — otwórz ponownie z podaniem powodu, aby poprawić wartości.\n\nW panelu zgłoszenia możesz opublikować sprawozdanie i zamknąć zgłoszenie albo anulować je z podaniem powodu."
+            "body": "Zgłoszone — próbki jeszcze nie ma; przejdź do przyjęcia.\n\nPrzyjęte — wybierz metodę i użyj Rozpocznij badanie, aby odblokować jej formularz.\n\nW toku — formularz laboratoryjny metody jest edytowalny; Zakończ badanie liczy wyniki i kończy metodę.\n\nZakończone — otwórz ponownie z podaniem powodu, aby poprawić wartości.\n\nGdy wszystkie metody są zakończone, wybierz Sprawdź sprawozdanie w panelu zgłoszenia. Aby zakończyć otwarte zgłoszenie bez publikacji, anuluj je z podaniem powodu."
           },
           "collab": {
             "heading": "Wspólna edycja",
@@ -1462,17 +1462,17 @@
               "Uzupełnij formularz laboratoryjny metody.",
               "Wybierz Zakończ badanie: wartości są zapisywane, wzory liczone w przeglądarce, a wyniki zapisywane.",
               "Powtórz dla każdej metody; gdy wszystkie są zakończone, zgłoszenie jest Zakończone.",
-              "Sprawdź sprawozdanie przyciskiem Podgląd sprawozdania.",
+              "Wybierz Sprawdź sprawozdanie. Porównaj nagłówek z podglądem PDF. Domyślne numery sprawozdania i zlecenia pochodzą ze zgłoszenia; możesz je zmienić w sprawozdaniu. Uzupełnij pola Autoryzował i Stanowisko.",
               "Wybierz Opublikuj sprawozdanie i zamknij: zgłoszenie zostaje zamknięte, a zleceniodawca może wyświetlić i pobrać sprawozdanie oraz otrzymuje e-mail."
             ]
           },
           "report": {
             "heading": "Sprawozdanie",
-            "body": "Jest jedno sprawozdanie na próbkę, tworzone z formularza rodzaju próbki przy każdym otwarciu, więc zawsze pokazuje aktualne wyniki. Ponowna publikacja zastępuje numery. Zleceniodawca może otworzyć to samo sprawozdanie po publikacji."
+            "body": "Na każdą próbkę przypada jedno sprawozdanie. Formularz sprawozdania danego typu próbki określa, które wyniki są drukowane. Na stronie podglądu pola nagłówka mają podpowiedzi ze zgłoszenia i korzystają z danych zleceniodawcy podanych przy zleceniu próbki. Po publikacji zleceniodawca może otworzyć sprawozdanie ze swojego zgłoszenia."
           },
           "close": {
             "heading": "Poprawki sprawozdania",
-            "body": "Aby poprawić zakończoną metodę przed publikacją, otwórz ją ponownie z podaniem powodu, zmień wartości i zakończ ponownie. Po zamknięciu zgłoszenia Opublikuj zaktualizowane sprawozdanie wydaje nową wersję z bieżących danych; zleceniodawca ją widzi, a e-mail nie jest wysyłany. Zgłoszenie zamyka się tylko przez publikację sprawozdania; anulowanie wymaga podania powodu."
+            "body": "Aby poprawić zakończoną metodę przed publikacją, otwórz ją ponownie z podaniem powodu, zmień wartości i zakończ ponownie. Po zamknięciu zgłoszenia wybierz Zaktualizuj sprawozdanie, sprawdź nagłówek i podgląd, a potem wybierz Opublikuj zaktualizowane sprawozdanie. Zleceniodawca zobaczy aktualizację, ale nie otrzyma e-maila."
           }
         }
       },
@@ -1505,13 +1505,13 @@
           },
           "next": {
             "heading": "Co dalej",
-            "body": "Przygotuj formularze przyjęcia klienta i laboratoryjne w kreatorze szablonów, dodaj obliczenia, gdy wyniki mają być wyliczane, a następnie zaprojektuj układ raportu PDF, jeśli laboratorium wydaje raporty PDF. Korzystaj z dokumentacji komponentów przy wyborze typów pytań.\n\nNiepusty układ raportu PDF jest wymagany do zlecenia badania online. Badania bez układu raportu mogą pojawiać się na stronie głównej z odnośnikiem do kontaktu. Ukrycie badania z gotowym raportem PDF nie usuwa go z katalogu zleceń zalogowanego klienta. Zmiany widoczności i kolejności nie tworzą wersji szablonu i nie zmieniają istniejących kontekstów badań."
+            "body": "Wybierz Edytuj formularz zleceniodawcy na stronie typu próbki, aby ustawić pytania zadawane raz na zlecenie. Stałe pola danych zleceniodawcy (nazwa, adres i NIP) są dodawane automatycznie. Pytania próbki możesz edytować przed skonfigurowaniem formularza sprawozdania. Pytania zleceniodawcy, pytania laboratoryjne i obliczenia właściwe danej metodzie dodaj w jej szablonie.\n\nUżyj przycisku Formularz sprawozdania na stronie typu próbki, aby wybrać drukowane wyniki metod. Metoda musi mieć wiersz wyniku, zanim będzie można pokazać ją w katalogu. Zmiany widoczności i kolejności nie tworzą wersji szablonu ani nie zmieniają istniejących kontekstów badań."
           }
         }
       },
       "templates": {
         "title": "Tworzenie i edycja szablonów",
-        "subtitle": "Szablon eksperymentu definiuje formularz przyjęcia klienta, formularz laboratoryjny, obliczenia oraz (opcjonalnie) układ raportu PDF współdzielony przez zlecających i personel.",
+        "subtitle": "Szablon eksperymentu definiuje formularz zleceniodawcy, formularz laboratoryjny i obliczenia danej metody.",
         "sections": {
           "create": {
             "heading": "Rozpocznij nowy szablon",
@@ -1526,23 +1526,23 @@
           },
           "forms": {
             "heading": "Formularz klienta i Formularz laboratoryjny",
-            "body": "Formularz klienta to to, co wypełniają zlecający przy zlecaniu eksperymentu. Formularz laboratoryjny to to, co wypełniają technicy w statusie W toku we wspólnej przestrzeni roboczej.\n\nDla każdej sekcji możesz ustawić nazwę i opis sekcji, a następnie dodać pytania. Każde pytanie potrzebuje stabilnego ID w snake_case (używanego przy zapisie odpowiedzi i w formułach), typu, etykiety oraz opcjonalnej konfiguracji, takiej jak required, placeholder, min/max lub options.\n\nDobrym rzeczywistym przykładem jest Total Moisture Determination (Wtr) w ramach Węgiel — pokazuje pełny formularz laboratoryjny z powtarzalnymi pomiarami naczynek."
+            "body": "Formularz klienta metody obejmuje tylko dane właściwe tej metodzie. Wspólne pytania umieść w formularzu zleceniodawcy próbki, który klient wypełnia raz przed odpowiedzią na pytania wybranych metod. Technicy wypełniają formularz laboratoryjny, gdy metoda jest w toku.\n\nDla każdej sekcji możesz ustawić nazwę i opis sekcji, a następnie dodać pytania. Każde pytanie potrzebuje stabilnego ID w snake_case (używanego przy zapisie odpowiedzi i w formułach), typu, etykiety oraz opcjonalnej konfiguracji, takiej jak required, placeholder, min/max lub options.\n\nDobrym rzeczywistym przykładem jest Total Moisture Determination (Wtr) w ramach Węgiel — pokazuje pełny formularz laboratoryjny z powtarzalnymi pomiarami naczynek."
           },
           "calculations": {
             "heading": "Obliczenia",
-            "body": "Nazwane obliczenia to ciągi formuł Python oceniane przez backend. Wyniki są tylko do wyświetlenia w podglądzie kreatora i pojawiają się na karcie Obliczenia w przestrzeni roboczej, gdy istnieją wartości.\n\nUżywaj values['question_id'] dla odpowiedzi. Inne nazwy obliczeń zdefiniowane powyżej można wskazywać bezpośrednio. Otwórz edytor kodu, gdy formuła jest długa."
+            "body": "Nazwane obliczenia to formuły w Pythonie. Personel może je sprawdzić w podglądzie na żywo w kreatorze. Przeglądarka uruchamia je przy zakończeniu metody, a zapisane wyniki pojawiają się na karcie Obliczenia w przestrzeni roboczej.\n\nUżywaj values['question_id'] dla odpowiedzi. Inne nazwy obliczeń zdefiniowane powyżej można wskazać bezpośrednio. Otwórz edytor kodu, gdy formuła jest długa."
           },
           "preview": {
             "heading": "Podgląd na żywo",
             "body": "Kreator pokazuje podgląd formularzy na żywo podczas edycji. Napraw błędy walidacji, zanim polegasz na podglądzie lub zapiszesz — niepoprawne szkice blokują utworzenie/zapis."
           },
           "save": {
-            "heading": "Zapisz, usuń i otwórz projektanta PDF",
-            "body": "Użyj Utwórz szablon (nowy) lub Zapisz zmiany (edycja), gdy szkic jest poprawny. Projektuj raport PDF otwiera edytor układu PDF dla tej wersji szablonu. Usuń usuwa szablon po potwierdzeniu — rób to tylko, gdy jesteś pewien, że żadna aktywna praca od niego nie zależy."
+            "heading": "Zapisz lub usuń szablon",
+            "body": "Użyj Utwórz szablon (nowy) lub Zapisz zmiany (edycja), gdy szkic jest poprawny. Usuń usuwa szablon po potwierdzeniu."
           },
           "pdf": {
-            "heading": "Układ raportu PDF",
-            "body": "Jeśli laboratorium wydaje raport PDF dla tego typu eksperymentu, otwórz Projektuj raport PDF z kreatora. Ten edytor jest opisany w przewodniku Układ raportu PDF."
+            "heading": "Formularz sprawozdania",
+            "body": "Użyj przycisku Formularz sprawozdania w kreatorze lub na stronie typu próbki, aby wybrać wyniki drukowane w sprawozdaniu próbki. Zobacz przewodnik po formularzu sprawozdania."
           },
           "components": {
             "heading": "Dokumentacja komponentów",
@@ -1568,11 +1568,11 @@
           },
           "variables": {
             "heading": "Wybierz wyniki",
-            "body": "Wybierz metodę w panelu po prawej i kliknij jeden z jej wyników, aby dodać wiersz do tabeli; wiersze metody drukują się razem pod jej nazwą i normą. Oferowane są tylko wyniki z jedną wartością (przebieg naczynek oferuje wartość końcową, nie wartości dla poszczególnych naczynek). Nadaj każdemu wierszowi etykietę (drukowaną, gdy metoda ma kilka wierszy) i jednostkę; × usuwa wiersz. Górna część sprawozdania (rodzaj próbki, opis, daty) wypełnia się automatycznie."
+            "body": "Dodaj wynik na karcie jego metody. Wiersze metody drukują się razem pod jej nazwą i normą. Dostępne są tylko wyniki z jedną wartością (seria pomiarów naczynek udostępnia wartość końcową, nie wartości poszczególnych naczynek). Nadaj każdemu wierszowi etykietę (drukowaną, gdy metoda ma kilka wierszy) i jednostkę; × usuwa wiersz."
           },
           "preview": {
             "heading": "Sprawdź",
-            "body": "Podgląd po lewej to sprawozdanie narysowane z przykładowymi wartościami; odświeża się po każdej zmianie. Przy zakończonym zgłoszeniu Podgląd sprawozdania pokazuje prawdziwe sprawozdanie przed publikacją, a Opublikuj sprawozdanie wydaje je i wysyła e-mail do zleceniodawcy. Wartości drukują się dokładnie tak, jak zapisały je obliczenia."
+            "body": "Edytor formularza sprawozdania pokazuje PDF z przykładowymi wartościami i zaznacza wybrany wiersz. Na zakończonym zgłoszeniu wybierz Sprawdź sprawozdanie, aby zobaczyć właściwy PDF, uzupełnić nagłówek i opublikować sprawozdanie. Wartości drukują się dokładnie tak, jak zapisały je obliczenia."
           },
           "save": {
             "heading": "Zapisywanie",
@@ -1659,7 +1659,7 @@
           },
           "intake": {
             "heading": "Wypełnij formularz przyjęcia",
-            "body": "Niektóre szablony wymagają danych od klienta przed rozpoczęciem pracy w laboratorium. Wypełnij wszystkie wymagane pola, a następnie wyślij. Jeśli szablon nie wymaga formularza przyjęcia, możesz od razu wysłać wniosek."
+            "body": "Uzupełnij dane zlecenia raz dla całej próbki, a następnie odpowiedz na dodatkowe pytania wybranych metod. Wypełnij wymagane pola i wyślij zlecenie."
           },
           "after": {
             "heading": "Po wysłaniu",

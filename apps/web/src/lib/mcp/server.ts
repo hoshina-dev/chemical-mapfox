@@ -49,7 +49,11 @@ Every write acts as the signed-in staff member. When cancel_ticket is available,
 confirm with the user before calling it and provide their reason.
 
 Staff run experiment calculations when finishing a method in the browser.
-Publishing the first report there closes the ticket.
+Once all methods are finished, staff open Review report, confirm the header and
+PDF preview, enter Authorized by and Role, and publish to close the ticket.
+Use Update report in the browser to revise a published report. The numbers in
+get_experiment and export_experiment_data are the ticket defaults, not overrides
+staff may enter in the report header.
 
 record_lab_values takes labForm question ids as keys. Match each value's JSON type
 to its question: numbers as numbers (not strings), select/radio as the option
@@ -75,6 +79,13 @@ report has a row for it in its results table (list_templates' inReport), set up
 on the site's report page. Every sample prints on a blank report PDF from report
 storage (list_samples' reportPdf, default.pdf unless changed on that page); new
 blank PDFs are added by the developers, not uploaded.
+
+The sample's client form is separate from each method's clientForm. Use
+list_samples with sampleId to read the current sample form. In the browser,
+Onboarding → sample → Edit client form edits questions asked once per request.
+The fixed client details are added automatically and belong in that form,
+not in the method template. get_experiment and export_experiment_data return
+the sample form and answers as recorded at request time.
 
 How-to guides for this site are available through list_docs and read_doc.
 Read the relevant one before explaining a page or workflow to the user, and
@@ -201,7 +212,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     {
       title: "Get experiment",
       description:
-        "One ticket: its stage, requester, experiments (one per method), and for one experiment the client's intake answers, the lab form questions with their current values and the calculation results. Without experimentId, the first experiment not yet finished.",
+        "One ticket: stage, requester, sample intake as submitted, default report and order numbers, and its methods. Includes the selected method's intake, lab form, current values, and calculations; defaults to the first unfinished method.",
       inputSchema: { ...contextIdShape, experimentId: experimentIdShape.experimentId.optional() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -216,7 +227,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     {
       title: "Export experiment data",
       description:
-        "Download a JSON data file with the ticket, method forms, live or saved lab values, and stored calculation results. Omit experimentId to include every method. The tool embeds the file and returns its bearer-authenticated download URL.",
+        "Download a JSON file with the ticket, sample intake as submitted, default report and order numbers, method forms, live or saved lab values, and stored calculations. Omit experimentId to include every method. Embeds the file and returns its bearer-authenticated download URL.",
       inputSchema: { ...contextIdShape, experimentId: experimentIdShape.experimentId.optional() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -324,7 +335,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     audited("get_report_download_url", async ({ contextId }) => {
       const ticket = await getTicket(actor.userId, contextId);
       if (!ticket.reportPublishedAt) {
-        return fail("The report is not published yet. A staff member publishes it in the browser.");
+        return fail("The report is not published yet. Once the methods are finished, a staff member opens Review report in the browser and publishes it there.");
       }
       return ok({ contextId, url: `${origin}${experimentReportDownloadPath(contextId)}` });
     }),
@@ -334,18 +345,19 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     "list_samples",
     {
       title: "List samples",
-      description: "Sample types a method can be onboarded under, in catalogue order.",
-      inputSchema: {},
+      description: "Sample types in catalogue order. Pass sampleId to return only that sample, including its current client form (asked once per request).",
+      inputSchema: { sampleId: sampleIdShape.sampleId.optional() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    audited("list_samples", async () =>
+    audited("list_samples", async ({ sampleId }) =>
       ok(
-        (await listSampleTypes(actor.userId)).map((s) => ({
+        (sampleId ? [await getSampleType(actor.userId, sampleId)] : await listSampleTypes(actor.userId)).map((s) => ({
           id: s.id,
           name: s.name,
           description: s.description,
           visible: s.isVisibleOnWeb,
           reportPdf: s.reportForm?.pdf ?? DEFAULT_REPORT_PDF,
+          ...(sampleId ? { clientForm: s.clientForm ?? null } : {}),
         })),
       ),
     ),
@@ -384,7 +396,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     "get_template",
     {
       title: "Get template",
-      description: "One method: both forms and its formulas.",
+      description: "One method: its method-specific client form, lab form, and formulas. Use list_samples with sampleId for the separate sample-wide client form.",
       inputSchema: { templateId: z.string().min(1).describe("Template id from list_templates.") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

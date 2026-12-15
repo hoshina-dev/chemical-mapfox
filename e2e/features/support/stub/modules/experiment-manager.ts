@@ -374,6 +374,7 @@ export interface SeedTicketInput {
   /** Methods of the ticket; default one empty method named after the ticket. */
   methods?: { name: string; body?: TemplateBody; values?: Json }[];
   sampleTypeName?: string;
+  sampleAnswers?: Json;
   description?: string | null;
   requestedAt?: string;
   updatedAt?: string;
@@ -454,7 +455,9 @@ export function seedTicket(input: SeedTicketInput): StTicket {
       updatedAt: requestedAt,
     });
   }
-  event(ticket, "ticket.requested", input.requesterUserId, null);
+  event(ticket, "ticket.requested", input.requesterUserId, null, {
+    ...(input.sampleAnswers ? { sampleAnswers: input.sampleAnswers } : {}),
+  });
   if (input.reportPublished)
     event(ticket, "ticket.report_published", input.requesterUserId, null);
   store.tickets.push(ticket);

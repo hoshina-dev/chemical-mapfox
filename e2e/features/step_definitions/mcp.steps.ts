@@ -3,7 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { Given, Then, When } from "@cucumber/cucumber";
 
+import { CHEMFOX_ORG_ID, findUserByEmail } from "../support/fixtures.js";
 import { clickUntil } from "../support/interactions.js";
+import { seedTicket } from "../support/stub/modules/experiment-manager.js";
 import type { ChemFoxWorld } from "../support/world.js";
 
 /**
@@ -35,6 +37,7 @@ interface McpWorld extends ChemFoxWorld {
   mcpProtectedResourceUrl?: string;
   lastHttp?: HttpCapture;
   lastMcp?: unknown;
+  ticketIntake?: { sampleIntake: unknown; ticketNumbers: unknown };
 }
 
 const LAB_TOOLS = [
@@ -696,6 +699,51 @@ Then(
       match,
       `experiment ${contextId} not in ${JSON.stringify(experiments)}`,
     );
+  },
+);
+
+Given(
+  "a coal ticket {string} was requested by {string} for {string}",
+  function (id: string, email: string, clientName: string) {
+    const requester = findUserByEmail(email);
+    assert.ok(requester, `no fixture user for ${email}`);
+    seedTicket({
+      id,
+      name: "Coal Proximate Analysis",
+      requesterUserId: requester.id,
+      organizationId: CHEMFOX_ORG_ID,
+      sampleAnswers: { client_name: clientName },
+    });
+  },
+);
+
+Then(
+  "MCP shows sample intake for {string} and default numbers {string} and {string}",
+  function (this: McpWorld, clientName: string, reportNumber: string, orderNumber: string) {
+    const { sampleIntake, ticketNumbers } = toolPayload(this.lastMcp);
+    assert.deepEqual((sampleIntake as { answers?: unknown })?.answers, { client_name: clientName });
+    assert.deepEqual(ticketNumbers, { reportNumber, orderNumber });
+    this.ticketIntake = { sampleIntake, ticketNumbers };
+  },
+);
+
+Then(
+  "the MCP export attachment and download both include the same sample intake and default numbers",
+  async function (this: McpWorld) {
+    const { url } = toolPayload(this.lastMcp);
+    assert.ok(typeof url === "string");
+    const content = rpcResult(this.lastMcp).content;
+    assert.ok(Array.isArray(content));
+    const embedded = content.find((item) => item.type === "resource")?.resource?.text;
+    assert.ok(typeof embedded === "string");
+    const { sampleIntake, ticketNumbers } = JSON.parse(embedded);
+    assert.deepEqual({ sampleIntake, ticketNumbers }, this.ticketIntake);
+
+    const response = await appFetch(this, url, {
+      headers: { Authorization: `Bearer ${this.mcpAccessToken}` },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.json, JSON.parse(embedded));
   },
 );
 

@@ -21,10 +21,7 @@ Feature: MCP connector for lab staff
     Then the authorization server metadata advertises S256 and the registration endpoint
 
   Scenario: A lab-staff admin completes the connect flow and uses MCP tools
-    Given an experiment "ctx-mcp-coal" is at the "REQUESTED" stage
-    And the following experiment tickets exist:
-      | id           | name                    | status    |
-      | ctx-mcp-coal | Coal Proximate Analysis | REQUESTED |
+    Given a coal ticket "ctx-mcp-coal" was requested by "client@example.com" for "Coal Works"
     And I register an MCP client named "Claude" with redirect URI "https://claude.ai/api/mcp/auth_callback"
     And I am not signed in
     When I open the OAuth authorize page for "Claude"
@@ -39,6 +36,10 @@ Feature: MCP connector for lab staff
     Then the tool list includes the lab workspace tools
     When I call MCP tool "list_experiments"
     Then the MCP tool result includes experiment "ctx-mcp-coal"
+    When I call MCP tool "get_experiment" with context id "ctx-mcp-coal"
+    Then MCP shows sample intake for "Coal Works" and default numbers "1/26" and "Z/1/26"
+    When I call MCP tool "export_experiment_data" with context id "ctx-mcp-coal"
+    Then the MCP export attachment and download both include the same sample intake and default numbers
     When I call MCP tool "check_in_sample" with context id "ctx-mcp-coal"
     Then ticket "ctx-mcp-coal" should be in the "RECEIVED" stage
     When I call MCP tool "cancel_ticket" with context id "ctx-mcp-coal" and reason "Sample damaged"

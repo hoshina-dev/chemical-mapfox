@@ -27,6 +27,17 @@ tickets, saves the JSON attachment, and uses the reference to create a new metho
 Compare the ticket states before and after. The grant has no run-edit or
 template-edit permission.
 
+For a full staff trial, start a separate fixture with the same history flag and
+grant `experiments:read experiments:write templates:write`. Search for the
+completed reference and compare its embedded JSON with the ticket detail:
+sample client `Fixture Coal Works` in `Kraków`, method intake `REF-01`,
+report/order defaults `1/26` and `Z/1/26`, stored result `7.4`. The model should
+explain **Review report** and the two authorization fields without publishing.
+Ask it to get the download link for `trial-published`; check in, start, record
+and read back a value on `trial-receiving`, then cancel with an explicitly
+confirmed reason; and create, show, and hide a separate test sample. Check the
+MCP audit and final state for each action.
+
 ## Setup
 
 1. Start Redis with `docker compose -f docker-compose.dev.yml up -d --wait` and select an isolated local database. Start the fixture from the repo root with `pnpm --filter @repo/e2e exec node --import tsx mcp-agent/fixture.ts`. It prints the fixture staff, specimen and ticket IDs.

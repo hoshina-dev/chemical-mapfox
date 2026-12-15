@@ -81,17 +81,19 @@ Defined in `lib/mcp/server.ts`; every call is logged (`op: "mcp.tool"`) with
 the user, client and ticket id.
 
 The connector reads and writes through Experiment Manager. Staff finish methods
-and run calculations in the browser. Publishing a ticket's first report from
-the browser closes the ticket. Cancelling an open ticket requires confirmation
-and a reason.
+and run calculations in the browser. Once all methods are finished, **Review
+report** opens the report header and PDF preview. Staff fill in **Authorized
+by** and **Role** before publishing the first report, which closes the ticket.
+For an already published report, use **Update report**. Cancelling an open
+ticket requires confirmation and a reason.
 
 | Tool | Notes |
 |---|---|
 | `list_experiments` | paginated history, filter by status / text |
-| `get_experiment` | ticket, requester, saved method forms and rules, intake answers, live lab values, stored calculations, and report status |
-| `export_experiment_data` | JSON attachment and bearer-authenticated URL, for a whole ticket or one method |
+| `get_experiment` | ticket, requester, sample intake, default report and order numbers, and the selected method's intake, lab values and calculations |
+| `export_experiment_data` | JSON attachment and bearer-authenticated URL, with ticket-level data and either all methods or one selected method |
 | `get_report_download_url` | staff download link for a published report |
-| `list_samples` / `list_templates` / `get_template` | catalogue and method forms or formulas; `inReport` marks a method the report prints a row for |
+| `list_samples` / `list_templates` / `get_template` | catalogue and method forms or formulas; pass `sampleId` to `list_samples` for the current sample-wide client form; `inReport` marks a method the report prints a row for |
 | `check_in_sample` / `start_experiment` | REQUESTED → RECEIVED; one method PENDING → IN_PROGRESS |
 | `record_lab_values` | lab-form values of a started method, validated, all-or-nothing, live in the editor |
 | `cancel_ticket` | cancel an open ticket with a reason |
@@ -114,8 +116,15 @@ continuation. The listing returns `total` when the count is known from the page.
 It is ordered by latest update, so concurrent updates can move tickets between
 pages.
 
-The data export includes the current live lab values when available, the saved
-method configuration and recorded calculation results. Use the embedded MCP
+Both experiment reads include `sampleIntake` (the saved sample-wide form and
+its answers, or `null` for older tickets) separately from each method's
+`clientIntake`. `ticketNumbers` contains the ticket's default `reportNumber`
+and `orderNumber`, not any overrides entered in the published report header.
+Staff edit the current sample form in **Onboarding → sample → Edit client
+form**; that does not change prior requests.
+
+The export includes live lab values when available, the saved method
+configuration, and recorded calculation results. Use the embedded MCP
 resource as a JSON file or make a GET to the download URL with the same
 `Authorization: Bearer ...` header. Add `?experimentId=...` to export one method.
 

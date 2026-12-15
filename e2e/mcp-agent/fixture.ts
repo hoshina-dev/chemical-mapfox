@@ -47,6 +47,20 @@ const requester = addUser({
   email: "mcp-test-requester@example.test",
   password: "Fixture only",
 });
+const referenceMethod = "Oznaczenie referencyjne";
+const referenceForm = {
+  clientForm: {
+    questions: [
+      { id: "sample_code", type: "string", label: "Sample code", required: true },
+    ],
+  },
+  labForm: {
+    questions: [
+      { id: "reading", type: "number", label: "Reference measurement (%)", required: true },
+    ],
+  },
+  calculations: { reference_result: { formula: "values['reading']" } },
+};
 const ticket = seedTicket({
   name: "Open coal sample fixture",
   requesterUserId: requester.id,
@@ -58,30 +72,6 @@ const ticket = seedTicket({
 
 const history = process.env.CHEMFOX_TRIAL_HISTORY === "1";
 if (history) {
-  const referenceMethod = "Oznaczenie referencyjne";
-  const referenceForm = {
-    clientForm: {
-      questions: [
-        {
-          id: "sample_code",
-          type: "string",
-          label: "Sample code",
-          required: true,
-        },
-      ],
-    },
-    labForm: {
-      questions: [
-        {
-          id: "reading",
-          type: "number",
-          label: "Reference measurement (%)",
-          required: true,
-        },
-      ],
-    },
-    calculations: { reference_result: { formula: "values['reading']" } },
-  };
   seedTemplate(coal.name, referenceMethod, {
     visible: false,
     body: referenceForm,
@@ -93,6 +83,7 @@ if (history) {
     organizationId: CHEMFOX_ORG_ID,
     sampleTypeName: coal.name,
     stage: "COMPLETED",
+    sampleAnswers: { client_name: "Fixture Coal Works", client_city: "Kraków" },
     requestedAt: "2025-01-01T09:00:00.000Z",
     methods: [
       {
@@ -120,6 +111,24 @@ if (history) {
         values: { sample_code: "ACTIVE-01", reading: 6.2 },
       },
     ],
+  });
+  seedTicket({
+    id: "trial-receiving",
+    name: "MCP action trial",
+    requesterUserId: requester.id,
+    organizationId: CHEMFOX_ORG_ID,
+    sampleTypeName: coal.name,
+    methods: [{ name: referenceMethod }],
+  });
+  seedTicket({
+    id: "trial-published",
+    name: "MCP published report trial",
+    requesterUserId: requester.id,
+    organizationId: CHEMFOX_ORG_ID,
+    sampleTypeName: coal.name,
+    stage: "CLOSED",
+    reportPublished: true,
+    methods: [{ name: referenceMethod }],
   });
   for (let i = 0; i < 501; i += 1) {
     seedTicket({

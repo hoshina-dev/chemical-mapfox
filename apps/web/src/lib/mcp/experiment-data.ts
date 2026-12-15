@@ -1,6 +1,6 @@
 import "server-only";
 
-import { answerFieldIds, type FormAnswers, type Question } from "@repo/forms";
+import { answerFieldIds, type Question } from "@repo/forms";
 
 import { readTemplate, readValues } from "@/lib/collab/room";
 import { collabRoomId } from "@/lib/experiment-manager/mappers";
@@ -17,12 +17,12 @@ const NEXT_STEP: Record<TicketStatus, string> = {
   IN_PROGRESS:
     "Staff can record measurements and finish each method in the browser.",
   COMPLETED:
-    "Every method is finished. Publish the report in the browser to close the ticket.",
-  CLOSED: "Closed. get_report_download_url gives the published report link.",
+    "Every method is finished. In the browser, open Review report, fill in Authorized by and Role, and publish to close the ticket.",
+  CLOSED: "Closed. Use get_report_download_url to download the published report, or Update report in the browser to issue an update.",
   CANCELLED: "Cancelled.",
 };
 
-function pickAnswers(questions: Question[], values: FormAnswers): FormAnswers {
+function pickAnswers<T>(questions: Question[], values: Record<string, T>) {
   const ids = answerFieldIds(questions);
   return Object.fromEntries(
     Object.entries(values).filter(([id]) => ids.has(id)),
@@ -83,6 +83,7 @@ export async function readExperimentData(
     templateId: e.state.templateId,
     status: e.status,
   }));
+  const sampleForm = ws.raw?.sampleForm;
   const data = {
     contextId,
     title: ws.experimentTitle,
@@ -93,6 +94,13 @@ export async function readExperimentData(
     requester: ws.requester
       ? { name: ws.requester.name, email: ws.requester.email }
       : null,
+    sampleIntake: sampleForm
+      ? { ...sampleForm, answers: pickAnswers(sampleForm.questions, ws.raw?.sampleAnswers ?? {}) }
+      : null,
+    ticketNumbers: {
+      reportNumber: ws.raw?.marcinOrder || null,
+      orderNumber: ws.raw?.marcinClientSample || null,
+    },
     timeline: {
       createdAt: ws.ticket.createdAt,
       sampleReceivedAt: ws.ticket.sampleReceivedAt,

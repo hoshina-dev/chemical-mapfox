@@ -153,6 +153,19 @@ const labQuestions = [
 const clientQuestions = [
   { id: "sample_id", type: "string" as const, label: "Sample ID" },
 ];
+const sampleForm = {
+  name: "Order details",
+  questions: [{ id: "client_name", type: "string" as const, label: "Client name" }],
+};
+const sampleIntake = { ...sampleForm, answers: { client_name: "Waterworks" } };
+const ticketNumbers = { reportNumber: "17/26", orderNumber: "Z/4/26" };
+const sampleRecord = {
+  sampleForm,
+  sampleAnswers: { ...sampleIntake.answers, sample_id: "method-only" },
+  marcinOrder: ticketNumbers.reportNumber,
+  marcinClientSample: ticketNumbers.orderNumber,
+  reportPublishedAt: null,
+};
 
 function state(overrides: Partial<ExperimentState> = {}): ExperimentState {
   const template = {
@@ -509,6 +522,8 @@ describe("get_experiment", () => {
       nextStep: expect.stringContaining("finish each method"),
       requester: { name: "Bob", email: "bob@lab.test" },
       reportPublishedAt: null,
+      sampleIntake: null,
+      ticketNumbers: { reportNumber: null, orderNumber: null },
       experiments: [
         { id: "exp-1", method: "Method exp-1", status: "IN_PROGRESS" },
         { id: "exp-2", method: "Method exp-2", status: "PENDING" },
@@ -538,7 +553,8 @@ describe("get_experiment", () => {
     );
     vi.mocked(readTemplate).mockClear();
     const done = parseOk(await call("get_experiment", { contextId: "ctx-1" }));
-    expect(done.nextStep).toBe("Every method is finished. Publish the report in the browser to close the ticket.");
+    expect(done.nextStep).toContain("Review report");
+    expect(done.nextStep).toContain("Authorized by and Role");
     expect(readTemplate).not.toHaveBeenCalled();
   });
 
@@ -565,6 +581,7 @@ describe("get_experiment", () => {
     vi.mocked(getExperimentWorkspace).mockResolvedValue(
       workspace({
         ticket: ticket("COMPLETED"),
+        raw: sampleRecord as Ticket,
         selected: experiment("exp-1", "FINISHED", {
           template: {
             clientForm: { name: "Client", questions: clientQuestions },
@@ -582,6 +599,8 @@ describe("get_experiment", () => {
     );
 
     const body = parseOk(await call("get_experiment", { contextId: "ctx-1" }));
+    expect(body.sampleIntake).toEqual(sampleIntake);
+    expect(body.ticketNumbers).toEqual(ticketNumbers);
     expect(body.experiment).toMatchObject({
       clientIntake: {
         questions: clientQuestions,
@@ -597,7 +616,7 @@ describe("get_experiment", () => {
 
 describe("export_experiment_data", () => {
   it("embeds a JSON file with live values and stored results from every method", async () => {
-    const base = workspace();
+    const base = workspace({ raw: sampleRecord as Ticket });
     const done = experiment("exp-done", "FINISHED", {
       wireSnapshot: {
         ...state().wireSnapshot,
@@ -617,6 +636,8 @@ describe("export_experiment_data", () => {
     const attachment = result.content[1]?.resource;
     expect(JSON.parse(attachment!.text)).toMatchObject({
       contextId: "ctx-1",
+      sampleIntake,
+      ticketNumbers,
       experiments: [
         { id: "exp-1", labForm: { values: { ph: 8.1 } } },
         { id: "exp-2", status: "PENDING" },
@@ -626,7 +647,7 @@ describe("export_experiment_data", () => {
   });
 
   it("exports only the requested method and rejects a method from another ticket", async () => {
-    vi.mocked(getExperimentWorkspace).mockResolvedValue(workspace());
+    vi.mocked(getExperimentWorkspace).mockResolvedValue(workspace({ raw: sampleRecord as Ticket }));
     vi.mocked(readTemplate).mockResolvedValue(null);
 
     const result = await call("export_experiment_data", { contextId: "ctx-1", experimentId: "exp-1" });
@@ -634,7 +655,10 @@ describe("export_experiment_data", () => {
       filename: "experiment-ctx-1-exp-1.json",
       url: "https://lab.test/api/mcp/experiments/ctx-1/data?experimentId=exp-1",
     });
-    expect(JSON.parse(result.content[1]!.resource!.text).experiments).toHaveLength(1);
+    const data = JSON.parse(result.content[1]!.resource!.text);
+    expect(data.sampleIntake).toEqual(sampleIntake);
+    expect(data.ticketNumbers).toEqual(ticketNumbers);
+    expect(data.experiments).toHaveLength(1);
     expect((await call("export_experiment_data", {
       contextId: "ctx-1", experimentId: "other-ticket-method",
     })).isError).toBe(true);
@@ -804,6 +828,19 @@ describe("template tools", () => {
       ["s2", "default.pdf"],
       ["s3", "tea.pdf"],
     ]);
+    expect(rows[0]).not.toHaveProperty("clientForm");
+  });
+
+  it("reads just the selected sample's current client form", async () => {
+    vi.mocked(getSampleType).mockResolvedValue({
+      id: "s1", name: "Water", clientForm: sampleForm, reportForm: null,
+    } as SampleType);
+
+    expect(parseOk(await call("list_samples", { sampleId: "s1" }))).toEqual([
+      { id: "s1", name: "Water", reportPdf: "default.pdf", clientForm: sampleForm },
+    ]);
+    expect(getSampleType).toHaveBeenCalledWith(actor.userId, "s1");
+    expect(listSampleTypes).not.toHaveBeenCalled();
   });
 
   it("marks no method inReport while the sample has no report form", async () => {
@@ -962,9 +999,22 @@ describe("docs tools", () => {
     const dishRuns = textOf(await call("read_doc", { id: "staff/dish-runs" }));
     expect(dishRuns).toContain('"expression": "before_mass - after_mass"');
     expect(dishRuns).toContain("final_loss");
+    expect(dishRuns).toContain("If the workbook averages already-rounded readings");
 
     const missing = await call("read_doc", { id: "nope" });
     expect(missing.isError).toBe(true);
+  });
+
+  it("guides staff through current report review and sample intake", async () => {
+    const finalize = textOf(await call("read_doc", { id: "staff/finalize" }));
+    expect(finalize).toContain("Review report");
+    expect(finalize).toContain("Authorized by and Role");
+    expect(finalize).toContain("Update report");
+    expect(finalize).not.toContain("Preview report");
+
+    const onboarding = textOf(await call("read_doc", { id: "staff/onboarding" }));
+    expect(onboarding).toContain("Edit client form");
+    expect(onboarding).toContain("before configuring its report form");
   });
 });
 

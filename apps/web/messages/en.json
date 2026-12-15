@@ -1077,9 +1077,9 @@
       "steps": [
         "Identify the input cells, calculation columns, tolerance, units, and reporting precision. Keep workbook rows as trial values. Do not set real measurements as form defaults.",
         "Use one lab repeatable group. Give each entered column its own question ID, including a dish or container ID when the worksheet records one. The group's numbered rows are positions and do not store a dish's identifier. Set the group count to at least maxDishes and set dishRun.group to the group ID. Start with two measurements and follow the method's repeat policy for additional dishes.",
-        "Put per-dish arithmetic in dishRun.calculations. An expression uses bare measurement IDs, earlier dish calculation names, numbers, +, -, *, / and parentheses. For a workbook ROUND in a per-dish formula, put the number of decimal places in rules.decimals and use the underlying arithmetic as the expression. Use the sample mass directly as a denominator when it is equivalent to a difference of masses. The compiler can guard a bare divisor against zero.",
+        "Put per-dish arithmetic in dishRun.calculations. An expression uses bare measurement IDs, earlier dish calculation names, numbers, +, -, *, / and parentheses. Use the sample mass directly as a denominator when it is equivalent to a difference of masses. The compiler can guard a bare divisor against zero.",
         "Put the per-dish value to compare in rules.target. Supply an absolute limit in the value’s units and decimals for the comparison precision. The limit is inclusive. For a percentage already on the 0–100 scale, a tolerance stated in percentage points uses the same numeric scale.",
-        "Put the per-dish value to average in finals. Leave the top-level calculations empty when all calculations come from the dish run. The server generates the measurement series, accepted_pair and one final_<target> for each reported average. The final averages the underlying per-dish values, then rounds to the matching rule’s precision. It stays empty until an accepted pair exists."
+        "Put the per-dish value to average in finals. Leave the top-level calculations empty when all calculations come from the dish run. The server generates the measurement series, accepted_pair and one final_<target> for each reported average. The final averages the unrounded per-dish values, then rounds to the matching rule’s precision. If the workbook averages already-rounded readings, flag the difference and compare the results in Live preview. The final stays empty until an accepted pair exists."
       ],
       "example": "Example template for a mass-loss method. Dishes agree when their losses differ by no more than 0.05 g at two decimal places. The report variable is final_loss.",
       "readBack": "Read the saved method with get_template and confirm the generated pair and final calculation names. Cite the workbook cells used and the expected results from known readings. Onboarding checks structure and references. Run the formulas against worksheet values in the builder’s Live preview to validate the measurements and the tolerance boundary."
@@ -1439,7 +1439,7 @@
         "sections": {
           "stages": {
             "heading": "What you can do",
-            "body": "Requested — the sample is not in yet; follow the link to check-in.\n\nReceived — pick a method and use Start experiment to unlock its lab form.\n\nIn progress — the method's lab form is editable; Finish experiment calculates and finishes it.\n\nFinished — reopen it with a reason to correct values.\n\nUse the ticket panel to publish the report and close the ticket, or to cancel the ticket with a reason."
+            "body": "Requested — the sample is not in yet; follow the link to check-in.\n\nReceived — pick a method and use Start experiment to unlock its lab form.\n\nIn progress — the method's lab form is editable; Finish experiment calculates and finishes it.\n\nFinished — reopen it with a reason to correct values.\n\nOnce all methods are finished, choose Review report in the ticket panel. To stop an open ticket without publishing, cancel it with a reason."
           },
           "collab": {
             "heading": "Collaborative editing",
@@ -1462,17 +1462,17 @@
               "Complete the lab form of the method.",
               "Choose Finish experiment: the values are saved, the formulas run in your browser and the results are stored.",
               "Repeat for every method; when all are finished the ticket is Completed.",
-              "Check the report with Preview report.",
+              "Choose Review report. Check the header against the PDF preview. The ticket supplies default report and order numbers, which you can change on the report. Fill in Authorized by and Role.",
               "Choose Publish report and close: the ticket is closed, and the client can view and download the report and is emailed."
             ]
           },
           "report": {
             "heading": "The report",
-            "body": "There is one report per sample, built from the sample type's report form each time it is opened, so it always shows the current results. Publishing again replaces the numbers. Requesters can open the same report from their request once it is published."
+            "body": "There is one report per sample. The sample type's report form controls which results print. The review page suggests header values from the ticket and uses the client details submitted with the sample. Requesters can open the report from their request after it is published."
           },
           "close": {
             "heading": "Correcting the report",
-            "body": "To correct a finished method before publishing, reopen it with a reason, change the values and finish it again. After the ticket is closed, Publish updated report issues a new version from the current data; the client sees it, and no email is sent. A ticket closes only by publishing its report; cancelling needs a reason."
+            "body": "To correct a finished method before publishing, reopen it with a reason, change the values and finish it again. After the ticket is closed, choose Update report, review the header and preview, then select Publish updated report. The client sees the updated report, and no email is sent."
           }
         }
       },
@@ -1505,13 +1505,13 @@
           },
           "next": {
             "heading": "What to do next",
-            "body": "Author the client intake and lab forms in the template builder, add calculations when results should be computed, then design the PDF report layout if your lab issues PDF reports. Use the Component reference while choosing question types.\n\nA non-empty PDF report layout is mandatory for online requests. Tests without a report layout may still be listed on the landing page with a contact link. Hiding a PDF-ready test from the homepage does not remove it from the signed-in request catalogue. Visibility and ordering changes do not create template versions or change existing experiment contexts."
+            "body": "Use Edit client form on the sample type for questions asked once per request. The fixed client details (name, address, and tax ID) are added automatically. You can edit the sample's questions before configuring its report form. Put method-specific intake, lab questions, and calculations in each method template.\n\nUse Report form on the sample type to choose which method results print. A method needs a result row before you can make it visible in the catalogue. Visibility and ordering changes do not create template versions or change existing experiment contexts."
           }
         }
       },
       "templates": {
         "title": "Create and edit templates",
-        "subtitle": "An experiment template defines the client intake form, the lab form, calculations, and (optionally) the PDF report layout requesters and staff share.",
+        "subtitle": "An experiment template defines a method's client intake form, lab form, and calculations.",
         "sections": {
           "create": {
             "heading": "Start a new template",
@@ -1526,23 +1526,23 @@
           },
           "forms": {
             "heading": "Client form and lab form",
-            "body": "The Client form is what requesters fill when they request the experiment. The Lab form is what technicians fill during In progress in the collaborative workspace.\n\nFor each section you can set a section name and description, then add questions. Each question needs a stable snake_case ID (used when storing answers and in formulas), a type, a label, and optional config such as required, placeholder, min/max, or options.\n\nA good real example is Total Moisture Determination (Wtr) under Coal — it shows a full lab form with repeatable dish measurements."
+            "body": "The method's Client form asks for details specific to that method. Shared questions belong in the sample's client form, which requesters fill in once before answering the selected methods' questions. Technicians fill in the Lab form while the method is in progress.\n\nFor each section you can set a section name and description, then add questions. Each question needs a stable snake_case ID (used when storing answers and in formulas), a type, a label, and optional config such as required, placeholder, min/max, or options.\n\nA good real example is Total Moisture Determination (Wtr) under Coal — it shows a full lab form with repeatable dish measurements."
           },
           "calculations": {
             "heading": "Calculations",
-            "body": "Named calculations are Python formula strings evaluated by the backend. Results are display-only in the builder preview and appear on the workspace Calculations tab after values exist.\n\nUse values['question_id'] for answers. Other calculation names defined above can be referenced directly. Open the code editor when a formula is long."
+            "body": "Named calculations are Python formulas. Staff can test them in the builder's Live preview. The browser runs them when staff finish a method, and the saved results appear on the workspace Calculations tab.\n\nUse values['question_id'] for answers. Other calculation names defined above can be referenced directly. Open the code editor when a formula is long."
           },
           "preview": {
             "heading": "Live preview",
             "body": "The builder shows a live preview of the forms as you edit. Fix validation errors before you rely on the preview or save — invalid drafts block create/save."
           },
           "save": {
-            "heading": "Save, delete, and open the PDF designer",
-            "body": "Use Create template (new) or Save changes (edit) when the draft is valid. Design PDF report opens the PDF layout editor for this template version. Delete removes the template after confirmation — only do this when you are sure no active work depends on it."
+            "heading": "Save or delete a template",
+            "body": "Use Create template (new) or Save changes (edit) when the draft is valid. Delete removes the template after confirmation."
           },
           "pdf": {
-            "heading": "PDF report layout",
-            "body": "If the lab issues a PDF report for this experiment type, open Design PDF report from the builder. That editor is covered in the PDF report layout guide."
+            "heading": "Report form",
+            "body": "Use Report form in the builder or on the sample type's page to choose which results print on the sample's report. See the report form guide."
           },
           "components": {
             "heading": "Component reference",
@@ -1568,11 +1568,11 @@
           },
           "variables": {
             "heading": "Choose the results",
-            "body": "Pick a method in the panel on the right and click one of its results to add a row to the table; a method's rows print together under its name and norm. Only results that hold one value are offered (a dish run offers its final value, not the per-dish ones). Give each row a label (printed when the method has several rows) and a unit; × removes a row. The table's top part (sample type, description, dates) is filled in automatically."
+            "body": "Add a result in its method's card. A method's rows print together under its name and norm. Only results that hold one value are offered (a dish run offers its final value, not the per-dish ones). Give each row a label (printed when the method has several rows) and a unit; × removes a row."
           },
           "preview": {
             "heading": "Check it",
-            "body": "The preview on the left is the report drawn with sample values; it updates after each change. On a completed ticket, Preview report shows the real report before you publish it, and Publish report issues it and emails the requester. Values print exactly as the calculations stored them."
+            "body": "The report form editor previews the PDF with example values and outlines the selected row. On a completed ticket, open Review report to check the actual PDF, fill in the header, and publish. Values print exactly as the calculations stored them."
           },
           "save": {
             "heading": "Saving",
@@ -1659,7 +1659,7 @@
           },
           "intake": {
             "heading": "Complete the intake form",
-            "body": "Some templates ask for client intake details before the lab can start. Fill every required field, then submit. If a template needs no intake, you can submit immediately to send the request."
+            "body": "Fill in the order details once for the sample, then answer any additional questions for the selected methods. Complete the required fields and submit."
           },
           "after": {
             "heading": "After you submit",
