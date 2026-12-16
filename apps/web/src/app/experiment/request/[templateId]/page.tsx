@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 
 import { RequestExperimentForm } from "@/components/experiment/request/RequestExperimentForm";
 import { Breadcrumbs } from "@/components/internal/Breadcrumbs";
+import { requireClient } from "@/lib/auth/dal";
 import { loadRequestTemplate } from "@/lib/experiment/data";
+import { getClientDetails } from "@/lib/experiment-manager/client";
+import { logHandledError } from "@/lib/log/handled";
 import { requestCatalogPath } from "@/lib/experiment/routes";
 import { AsyncPanel } from "@/components/async/AsyncPanel";
 import { PanelSkeleton } from "@/components/async/PanelSkeleton";
@@ -44,7 +47,11 @@ async function RequestExperimentPageContent({
   const { methods } = await searchParams;
   const t = await getTranslations("experiment.request");
 
-  const loaded = await loadRequestTemplate(templateId);
+  const session = await requireClient();
+  const [loaded, clientDetails] = await Promise.all([
+    loadRequestTemplate(templateId),
+    lastClientDetails(session.userId),
+  ]);
   if (!loaded) {
     notFound();
   }
@@ -80,10 +87,21 @@ async function RequestExperimentPageContent({
                 clientForm: m.template.clientForm,
               }))}
             sampleForm={loaded.sampleForm}
+            clientDetails={clientDetails}
             canRequest={loaded.template.valid}
           />
         </Card>
       </Stack>
     </Container>
   );
+}
+
+/** The client block of the user's last request. Only a hint: if it fails, the form starts empty. */
+async function lastClientDetails(userId: string): Promise<Record<string, string>> {
+  try {
+    return await getClientDetails(userId);
+  } catch (error) {
+    logHandledError(error, { op: "request.clientDetails", service: "experiment-manager" });
+    return {};
+  }
 }

@@ -27,7 +27,7 @@ import { useMemo, useState } from "react";
 
 import { requestExperimentAction } from "@/app/actions/experiment-request";
 import { myExperimentDetailPath } from "@/lib/experiment/routes";
-import { isFixedSampleQuestion } from "@/lib/experiment/sampleForm";
+import { clientPrefill, isFixedSampleQuestion } from "@/lib/experiment/sampleForm";
 import { formatAnswerIssue } from "@/lib/forms/answerIssues";
 
 /** One repeatable-group child's answers, one entry per repetition. */
@@ -49,6 +49,8 @@ interface RequestExperimentFormProps {
   methods: RequestMethod[];
   /** The sample type's client form: asked once, before the methods' own questions. */
   sampleForm: FormDoc;
+  /** The client block of the user's last request, to start from ({} when none). */
+  clientDetails?: Record<string, string>;
   canRequest: boolean;
 }
 
@@ -75,6 +77,7 @@ export function RequestExperimentForm({
   initialMethods = [],
   methods,
   sampleForm,
+  clientDetails = {},
   canRequest,
 }: RequestExperimentFormProps) {
   const t = useTranslations("experiment.request.form");
@@ -118,7 +121,13 @@ export function RequestExperimentForm({
 
   // Answers per method id, so methods asking the same question id keep their own.
   const [answers, setAnswers] = useState<Record<string, FormAnswers>>(() => ({
-    [SAMPLE]: initialAnswersFor(sampleForm.questions),
+    // the client block starts as the user wrote it on their last request
+    [SAMPLE]: initialAnswersFor(sampleForm.questions, {
+      initialValues: clientPrefill(
+        sampleForm.questions.map((q) => q.id),
+        clientDetails,
+      ),
+    }),
     ...Object.fromEntries(chosen.map((m) => [m.id, initialAnswersFor(m.clientForm.questions)])),
   }));
   const [issues, setIssues] = useState<Record<string, AnswerIssue[]>>({});
