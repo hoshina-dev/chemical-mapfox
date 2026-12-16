@@ -32,7 +32,9 @@ describe("printableResults", () => {
 describe("table edits", () => {
   const empty: ReportForm = { sections: [] };
 
-  it("adds rows to their method's section, each result once", () => {
+  it("adds rows to their method's section, each result once, with no label", () => {
+    // A new row starts with no label: a section with several rows must then be
+    // given a real label on each (the calc id is never used as the label).
     let form = addRow(empty, "ash", "popiol_analityczny");
     form = addRow(form, "ash", "popiol_roboczy");
     form = addRow(form, "ash", "popiol_roboczy");
@@ -41,12 +43,9 @@ describe("table edits", () => {
       sections: [
         {
           template: "ash",
-          rows: [
-            { result: "popiol_analityczny", label: "popiol_analityczny" },
-            { result: "popiol_roboczy", label: "popiol_roboczy" },
-          ],
+          rows: [{ result: "popiol_analityczny" }, { result: "popiol_roboczy" }],
         },
-        { template: "moisture", rows: [{ result: "wilgoc", label: "wilgoc" }] },
+        { template: "moisture", rows: [{ result: "wilgoc" }] },
       ],
     });
   });
