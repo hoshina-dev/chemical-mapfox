@@ -2,6 +2,8 @@
  * The dish-run decision: which pair of dishes agrees, and what the final value is
  */
 
+import { roundHalfAway } from "./dishFormula";
+
 export type DishRunPhase =
   /** Not a dish-run template — the feature is inert. */
   | "INACTIVE"
@@ -119,12 +121,6 @@ export interface EvaluateDishRunInput {
   dishTouched?: boolean[];
   /** Template-level problems the caller already found (group, maxDishes). */
   issues?: DishRunIssue[];
-}
-
-function roundTo(value: number, decimals?: number): number {
-  if (decimals === undefined) return value;
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
 }
 
 // A cell as a finite number, or `null`.
@@ -248,9 +244,9 @@ export function evaluateDishRun(input: EvaluateDishRunInput): DishRunState {
           within: false,
         };
       }
-      const valueA = roundTo(rawA, rule.decimals);
-      const valueB = roundTo(rawB, rule.decimals);
-      const diff = roundTo(Math.abs(valueA - valueB), rule.decimals);
+      const valueA = roundHalfAway(rawA, rule.decimals);
+      const valueB = roundHalfAway(rawB, rule.decimals);
+      const diff = roundHalfAway(Math.abs(valueA - valueB), rule.decimals);
       return {
         target: rule.target,
         label: rule.label,

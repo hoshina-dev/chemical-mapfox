@@ -14,10 +14,11 @@ vi.mock("@/lib/collab/room", () => ({
 vi.mock("@/lib/experiment-manager/client", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/experiment-manager/client")>()),
   finishExperiment: vi.fn(),
+  getTicketText: vi.fn(),
 }));
 
 import { resetRoom } from "@/lib/collab/room";
-import { finishExperiment } from "@/lib/experiment-manager/client";
+import { finishExperiment, getTicketText } from "@/lib/experiment-manager/client";
 
 import { finish } from "./lifecycle";
 
@@ -31,8 +32,15 @@ function calculations(extra: Record<string, { result?: unknown }> = {}): string 
   });
 }
 
+/** The stored ticket text, whose experiment has `rules` dish rules (none: no dish run). */
+function ticketWith(rules?: unknown[]): string {
+  const labForm = rules ? { dishRun: { rules } } : {};
+  return JSON.stringify({ experiments: [{ id: "exp-1", context: { labForm } }] });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getTicketText).mockResolvedValue(ticketWith());
 });
 
 describe("finish", () => {
@@ -92,6 +100,21 @@ describe("finish", () => {
     );
     expect(result).toEqual({ success: false, error: "dishesDisagree" });
     expect(finishExperiment).not.toHaveBeenCalled();
+  });
+
+  // Saved before the builder blocked broken dish runs: rules exist, the generated
+  // accepted_pair does not, so the agreement check cannot be skipped.
+  it("refuses a method with dish rules but no accepted_pair calculation", async () => {
+    vi.mocked(getTicketText).mockResolvedValue(ticketWith([{ target: "G" }]));
+    const result = await finish("actor-1", ROOM, 3, calculations());
+    expect(result).toEqual({ success: false, error: "dishRunBroken" });
+    expect(finishExperiment).not.toHaveBeenCalled();
+  });
+
+  it("still finishes a method whose dish run has no rules", async () => {
+    vi.mocked(getTicketText).mockResolvedValue(ticketWith([]));
+    const result = await finish("actor-1", ROOM, 3, calculations());
+    expect(result).toEqual({ success: true, data: null });
   });
 
   it("refuses a room id that is not {ticketId}_{experimentId}", async () => {

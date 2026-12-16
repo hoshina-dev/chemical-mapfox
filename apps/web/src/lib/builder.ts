@@ -13,6 +13,7 @@ import {
   generateAcceptedPairFormula,
   generateDishFormula,
   generateFinalFormula,
+  isReservedDishName,
 } from "@/lib/forms/dishFormula";
 
 export interface CalcEntry {
@@ -151,6 +152,12 @@ export function compileDishCalculations(
       issues.push(`Dish calculation '${name}' must not reuse a measurement ID or a generated result name.`);
       continue;
     }
+    // Names the generated Python itself uses (pairs, ok, p), the engine's builtins and
+    // Python keywords would break or shadow the generated formulas.
+    if (isReservedDishName(name)) {
+      issues.push(`Dish calculation '${name}' is a reserved name (Python keyword, engine builtin or generated variable); choose another.`);
+      continue;
+    }
     seen.add(name);
     const result = generateDishFormula(entry.expression, seriesOf);
     if (result.ok) {
@@ -176,6 +183,9 @@ export function compileDishCalculations(
 
   if (finals.length > 0 && dishRun.rules.length === 0) {
     issues.push("Add a dish tolerance rule before choosing a value to report.");
+  }
+  if (finals.length === 0 && dishRun.rules.length > 0) {
+    issues.push("Choose a value to report, or the dish tolerance rules produce no accepted pair.");
   }
   for (const target of finals) {
     if (resolveSeries(target) === undefined) {

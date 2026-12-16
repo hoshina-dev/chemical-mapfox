@@ -83,3 +83,47 @@ describe("DishRunEditor name collision", () => {
     expect(() => render(<DupMeasurements />)).not.toThrow();
   });
 });
+
+describe("DishRunEditor reserved and missing names", () => {
+  function HarnessWith({ mutate }: { mutate: (draft: FormDraft) => void }) {
+    const draft = collidingDraft();
+    draft.labForm.dishRun!.calculations[0] = { name: "Wtr", expression: "m2 - m3" };
+    draft.labForm.dishRun!.rules[0]!.target = "Wtr";
+    draft.labForm.dishRun!.finals = ["Wtr"];
+    mutate(draft);
+    const form = useForm<FormDraft>({ initialValues: draft });
+    return <DishRunEditor form={form} />;
+  }
+
+  it("flags a calculation name the generated Python reserves", () => {
+    render(
+      <HarnessWith
+        mutate={(d) => {
+          d.labForm.dishRun!.calculations[0]!.name = "pairs";
+          d.labForm.dishRun!.rules[0]!.target = "m1";
+          d.labForm.dishRun!.finals = ["m1"];
+        }}
+      />,
+    );
+    expect(screen.getByText(/is a reserved name/i)).toBeInTheDocument();
+  });
+
+  it("flags a rule target and a reported value that no longer exist", () => {
+    render(
+      <HarnessWith
+        mutate={(d) => {
+          d.labForm.dishRun!.rules[0]!.target = "gone";
+          d.labForm.dishRun!.finals = ["vanished"];
+        }}
+      />,
+    );
+    expect(screen.getByText(/“gone” is no longer a measurement/i)).toBeInTheDocument();
+    expect(screen.getByText(/“vanished” is no longer a measurement/i)).toBeInTheDocument();
+  });
+
+  it("shows no missing-name error for a complete dish run", () => {
+    render(<HarnessWith mutate={() => {}} />);
+    expect(screen.queryByText(/no longer a measurement/i)).not.toBeInTheDocument();
+  });
+});
+

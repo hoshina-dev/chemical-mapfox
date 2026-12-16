@@ -23,7 +23,7 @@ import {
   deleteTemplateAction,
   updateTemplateAction,
 } from "@/app/actions/onboarding";
-import { type FormDraft, fromDraft } from "@/lib/builder";
+import { compileDishCalculations, type FormDraft, fromDraft } from "@/lib/builder";
 import {
   onboardingPath,
   templateBuilderPath,
@@ -88,6 +88,14 @@ export function BuilderApp({
   const draftTemplate = previewOpen ? safeTemplate(form.values) : null;
 
   const save = () => {
+    // A dish run that cannot compile would save without its accepted pair and
+    // reported values, which lets staff finish with disagreeing dishes.
+    const dishIssues = compileDishCalculations(form.values.labForm).issues;
+    if (dishIssues.length > 0) {
+      setSaveError(dishIssues.join("\n"));
+      setUndone(false);
+      return;
+    }
     const { meta, template } = fromDraft(form.values);
     const parsed = ExperimentTemplate.safeParse(template);
     if (!parsed.success) {

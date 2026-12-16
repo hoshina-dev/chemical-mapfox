@@ -32,7 +32,7 @@ import type {
 import { useTranslations } from "next-intl";
 
 import type { FormDraft } from "@/lib/builder";
-import { ACCEPTED_PAIR_CALC, generateDishFormula } from "@/lib/forms/dishFormula";
+import { ACCEPTED_PAIR_CALC, generateDishFormula, isReservedDishName } from "@/lib/forms/dishFormula";
 
 /**
  * Authoring for a dish run. The measurements taken from
@@ -78,6 +78,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
   const nameError = (index: number): string | undefined => {
     const name = dishCalcs[index]?.name.trim() ?? "";
     if (name === "") return undefined;
+    if (isReservedDishName(name)) return t("error.nameReserved", { name });
     if (measurementIds.has(name) || isReservedName(name))
       return t("error.nameTaken", { name });
     if (dishCalcs.some((calc, i) => i !== index && calc.name.trim() === name))
@@ -91,7 +92,13 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
     ...new Set(
       dishCalcs
         .map((calc) => calc.name.trim())
-        .filter((name) => name !== "" && !measurementIds.has(name) && !isReservedName(name)),
+        .filter(
+          (name) =>
+            name !== "" &&
+            !measurementIds.has(name) &&
+            !isReservedName(name) &&
+            !isReservedDishName(name),
+        ),
     ),
   ];
   // Measurement ids also feed the pickers below, so duplicates crash the same way.
@@ -167,6 +174,15 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
       items: measurementOptionIds,
     },
   ].filter((entry) => entry.items.length > 0);
+
+  /** A rule target or reported value that no longer names a measurement or calculation. */
+  const knownTargets = new Set([...calcOptionNames, ...measurementOptionIds]);
+  const missingTargetError = (names: string[]): string | undefined => {
+    const missing = names.filter((name) => name !== "" && !knownTargets.has(name));
+    return missing.length > 0
+      ? t("error.targetMissing", { name: missing.join(", ") })
+      : undefined;
+  };
 
   const setRules = (next: DishToleranceRule[]) => setDishRun({ rules: next });
 
@@ -445,6 +461,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                   label={index === 0 ? t("target") : undefined}
                   placeholder={t("targetPlaceholder")}
                   data={comparableOptions}
+                  error={missingTargetError([entry.target])}
                   value={entry.target === "" ? null : entry.target}
                   onChange={(value) =>
                     updateRule(index, {
@@ -538,6 +555,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                 },
               ]}
               value={dishRun.finals ?? []}
+              error={missingTargetError(dishRun.finals ?? [])}
               onChange={(value) => setDishRun({ finals: value })}
               clearable
             />

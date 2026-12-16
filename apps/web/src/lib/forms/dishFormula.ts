@@ -141,8 +141,46 @@ export interface PairRuleSource {
   decimals?: number;
 }
 
+/**
+ * The one rounding rule of a dish run: half away from zero (2.5 -> 3, -2.5 -> -3,
+ * 0.125 -> 0.13). The small epsilon makes 1.005 -> 1.01 despite binary floats.
+ * The panel (JS) and the generated Python use these same float operations, so
+ * they cannot disagree. Python's own `round` is half-to-even and is not used.
+ */
+export function roundHalfAway(value: number, decimals?: number): number {
+  if (decimals === undefined) return value;
+  const factor = 10 ** decimals;
+  return (Math.sign(value) * Math.floor(Math.abs(value) * factor + 0.5 + 1e-9)) / factor;
+}
+
 function rounded(expression: string, decimals?: number): string {
-  return decimals === undefined ? expression : `round(${expression}, ${decimals})`;
+  if (decimals === undefined) return expression;
+  const factor = `10**${decimals}`;
+  return `math.copysign(math.floor(abs(${expression}) * ${factor} + 0.5 + 1e-9) / ${factor}, ${expression})`;
+}
+
+/** Local names the generated accepted_pair formula assigns or loops over. */
+const GENERATED_LOCALS = ["pairs", "ok", "p"];
+
+/** Names the calculation engine provides to every formula. */
+const ENGINE_NAMES = [
+  "round", "abs", "min", "max", "sum", "len", "zip", "mean", "median", "stdev",
+  "math", "values", "result",
+];
+
+/** Python 3.12 `keyword.kwlist`. */
+const PYTHON_KEYWORDS = [
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
+  "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
+  "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise",
+  "return", "try", "while", "with", "yield",
+];
+
+const RESERVED_DISH_NAMES = new Set([...GENERATED_LOCALS, ...ENGINE_NAMES, ...PYTHON_KEYWORDS]);
+
+/** A calculation name that would shadow or break the generated Python. */
+export function isReservedDishName(name: string): boolean {
+  return RESERVED_DISH_NAMES.has(name);
 }
 
 /**
