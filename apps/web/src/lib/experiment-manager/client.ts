@@ -528,6 +528,15 @@ export const setNotificationPreferences = (
     body: json({ preferences }),
   });
 
+/**
+ * The client block (client_name … client_tax_id) of the user's latest request, as they
+ * wrote it, to prefill the next one ({} before any request). Ownership stays in the BFF:
+ * only ever pass the session user's id.
+ */
+export const getClientDetails = async (userId: string) =>
+  (await stFetch<{ answers: Record<string, string> }>(`/users/${userId}/client-details`, { actor: userId }))
+    .answers;
+
 /** A experiment-manager failure as a readable message: its own message when it sent one. */
 export function experimentManagerMessage(error: unknown, fallback: string): string {
   if (error instanceof ExperimentManagerError && error.detail) {

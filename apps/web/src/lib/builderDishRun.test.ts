@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { compileDishCalculations, type FormDraft, fromDraft, toDraft } from "./builder";
 
+// Half away from zero, as the generated formulas write it (see dishFormula.ts).
+const round2 = (x: string) =>
+  `math.copysign(math.floor(abs(${x}) * 10**2 + 0.5 + 1e-9) / 10**2, ${x})`;
+
 const dishes: Question = {
   id: "dishes",
   type: "repeatable-group",
@@ -134,7 +138,7 @@ describe("fromDraft, reported values", () => {
   it("averages the quantity over the accepted pair", () => {
     const { template } = fromDraft(draft(chain, [], ["G"]));
     expect(template.calculations.final_G?.formula).toBe(
-      "round((G[accepted_pair[0]] + G[accepted_pair[1]]) / 2, 2) if accepted_pair else None",
+      `${round2("(G[accepted_pair[0]] + G[accepted_pair[1]]) / 2")} if accepted_pair else None`,
     );
   });
 
@@ -153,7 +157,7 @@ describe("fromDraft, reported values", () => {
     // Inclusive limit, and the difference rounded to the stated precision so an
     // exactly-at-limit pair is not lost to float noise.
     expect(formula).toContain(
-      "round(abs(round(G[p[0]], 2) - round(G[p[1]], 2)), 2) <= 0.3",
+      `${round2(`abs(${round2("G[p[0]]")} - ${round2("G[p[1]]")})`)} <= 0.3`,
     );
     expect(formula).toContain("[ok[0][0], ok[0][1]] if ok else None");
   });
@@ -181,7 +185,7 @@ describe("fromDraft, reported values", () => {
     const formula = template.calculations.accepted_pair?.formula ?? "";
     // Both quantities constrain the same pair, joined by `and`.
     expect(formula).toContain(
-      "round(abs(round(G[p[0]], 2) - round(G[p[1]], 2)), 2) <= 0.3",
+      `${round2(`abs(${round2("G[p[0]]")} - ${round2("G[p[1]]")})`)} <= 0.3`,
     );
     expect(formula).toContain(
       "abs(values['B'][p[0]] - values['B'][p[1]]) <= 0.05",
@@ -216,6 +220,16 @@ describe("dish calculations for onboarding", () => {
     expect(generated).toHaveProperty("G");
     expect(generated.accepted_pair?.formula).toContain("<= 0.3");
     expect(generated.final_G?.formula).toContain("if accepted_pair else None");
+  });
+
+  it("rejects a maxDishes that is not a whole number from 2 to 20", () => {
+    for (const bad of [0, 1, -5, 2.5, 21, 1000]) {
+      const { labForm } = draft([{ name: "G", expression: "(B - C) / D * 100" }], [], ["G"]);
+      labForm.dishRun!.maxDishes = bad;
+      const { generated, issues } = compileDishCalculations(labForm);
+      expect(generated).toEqual({});
+      expect(issues).toEqual([expect.stringContaining("2 to 20")]);
+    }
   });
 
   it("reports invalid expressions and missing series for the rule and report", () => {
@@ -270,3 +284,43 @@ describe("toDraft, dish calculations", () => {
     expect(fromDraft(back).template.calculations).toEqual(template.calculations);
   });
 });
+
+describe("compileDishCalculations, issues", () => {
+  const finalsG = ["G"];
+
+  it("reports a rule target that no longer exists", () => {
+    const d = draft([{ name: "E", expression: "B + C" }], [], ["E"]);
+    // the rule still targets G, which was renamed away
+    const { issues, generated } = compileDishCalculations(d.labForm);
+    expect(issues.join(" ")).toContain("Dish rule 'G'");
+    expect(generated.accepted_pair).toBeUndefined();
+  });
+
+  it("reports a reported value that no longer exists", () => {
+    const d = draft([{ name: "G", expression: "B + C" }], [], ["gone"]);
+    expect(compileDishCalculations(d.labForm).issues.join(" ")).toContain("'gone'");
+  });
+
+  it("reports rules that have no value to report", () => {
+    const d = draft([{ name: "G", expression: "B + C" }]);
+    expect(compileDishCalculations(d.labForm).issues.join(" ")).toContain("Choose a value to report");
+  });
+
+  it("is clean for a complete dish run", () => {
+    const d = draft([{ name: "G", expression: "B + C" }], [], finalsG);
+    const { issues, generated } = compileDishCalculations(d.labForm);
+    expect(issues).toEqual([]);
+    expect(generated.accepted_pair).toBeDefined();
+  });
+
+  it.each(["pairs", "p", "ok", "round", "math", "values", "result", "None", "lambda", "in", "mean"])(
+    "rejects the reserved calculation name %s",
+    (name) => {
+      const d = draft([{ name, expression: "B + C" }]);
+      const { issues, generated } = compileDishCalculations(d.labForm);
+      expect(issues.join(" ")).toContain(`'${name}' is a reserved name`);
+      expect(generated[name]).toBeUndefined();
+    },
+  );
+});
+

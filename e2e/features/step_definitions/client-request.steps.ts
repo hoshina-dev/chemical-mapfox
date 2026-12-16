@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 
 import { Given, Then, When } from "@cucumber/cucumber";
-import type { Locator } from "playwright";
-
+import { clickUntil, waitForHydration } from "../support/interactions.js";
 import {
   findTicket,
   experimentManager,
@@ -10,29 +9,6 @@ import {
   seedTemplate,
 } from "../support/stub/modules/experiment-manager.js";
 import type { ChemFoxWorld } from "../support/world.js";
-
-/**
- * Click `trigger` until `reveals` becomes visible. In dev mode React hydration
- * can lag a freshly navigated page, so a click on an interactive-only control
- * (a Mantine accordion control, …) is a no-op until its handler is attached.
- * Retrying the click absorbs that race. (Mirrors the auth steps' helper.)
- */
-async function clickUntilVisible(
-  trigger: Locator,
-  reveals: Locator,
-  attempts = 25,
-): Promise<void> {
-  for (let i = 0; i < attempts; i += 1) {
-    await trigger.click();
-    try {
-      await reveals.waitFor({ state: "visible", timeout: 1000 });
-      return;
-    } catch {
-      // not hydrated yet — try again
-    }
-  }
-  await reveals.waitFor({ state: "visible", timeout: 5000 });
-}
 
 // --- data setup ----------------------------------------------------------
 
@@ -73,11 +49,18 @@ When(
   async function (this: ChemFoxWorld, sampleName: string) {
     const control = this.page
       .getByRole("button")
-      .filter({ hasText: sampleName });
-    await clickUntilVisible(
-      control.first(),
-      this.page.getByText("Tick the methods to run on your sample.").first(),
-    );
+      .filter({ hasText: sampleName })
+      .first();
+    // The header toggles. Clicks made before hydration can be replayed by React
+    // afterwards and close the panel again, so wait for hydration and only click
+    // while it is closed.
+    await waitForHydration(control);
+    const open = async () => (await control.getAttribute("aria-expanded")) === "true";
+    if (!(await open())) await clickUntil(this, control, open);
+    await this.page
+      .getByText("Tick the methods to run on your sample.")
+      .first()
+      .waitFor({ state: "visible", timeout: 15_000 });
   },
 );
 

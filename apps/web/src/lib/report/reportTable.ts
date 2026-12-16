@@ -72,10 +72,12 @@ export function storedForm(form: unknown): ReportForm {
 
 /**
  * The table with `result` appended to its method's section (a new section goes last).
- * The label starts as the result's name: a section with several rows needs one on each.
+ * A new row has no label: a section with several rows needs a real one typed on each
+ * (defaulting it to the calc id would slip past the "label required" guard and print
+ * the raw id instead of a human label).
  */
 export function addRow(form: ReportForm, template: string, result: string): ReportForm {
-  const row: ReportRow = { result, label: result };
+  const row: ReportRow = { result };
   if (!form.sections.some((s) => s.template === template)) {
     return { sections: [...form.sections, { template, rows: [row] }] };
   }

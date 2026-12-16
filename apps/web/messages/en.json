@@ -710,6 +710,7 @@
       "startFailed": "Could not start the experiment.",
       "finishFailed": "Could not finish the experiment.",
       "dishesDisagree": "No two dishes agree within the acceptable error, so this experiment has no result to report. Measure another dish, or re-measure one that looks wrong.",
+      "dishRunBroken": "This method has dish tolerance rules but no accepted-pair calculation, so dish agreement cannot be checked. Ask an administrator to re-save the method in the builder.",
       "reopenFailed": "Could not reopen the experiment.",
       "closeFailed": "Could not change the ticket.",
       "publishFailed": "Could not publish the report.",
@@ -1052,7 +1053,11 @@
         "badCharacter": "Only the short names, numbers, + - * / and brackets can be used here. Use the Calculations panel for anything more involved.",
         "unknownName": "“{name}” is not one of the measurements or an earlier calculation.",
         "dunder": "That is not allowed in a formula.",
-        "noReferences": "Refer to at least one measurement or calculation, or the result will not be per dish."
+        "noReferences": "Refer to at least one measurement or calculation, or the result will not be per dish.",
+        "nameTaken": "“{name}” is already a measurement, calculation, or generated result name. Pick a different name.",
+        "nameReserved": "“{name}” is a reserved name (it is used by the formulas or by Python). Pick a different name.",
+        "targetMissing": "“{name}” is no longer a measurement or calculation. Pick another, or remove it.",
+        "measurementInvalid": "Use a short name: letters, digits and underscores, starting with a letter or underscore."
       },
       "finals": "Reported result",
       "finalsHint": "The values certified for this sample, each averaged over the pair of dishes that agreed.",

@@ -710,6 +710,7 @@
       "startFailed": "Nie udało się rozpocząć badania.",
       "finishFailed": "Nie udało się zakończyć badania.",
       "dishesDisagree": "Żadne dwa naczynka nie są zgodne w granicach dopuszczalnego błędu, więc to badanie nie ma wyniku do zaraportowania. Zmierz kolejne naczynko lub powtórz pomiar tego, który wygląda błędnie.",
+      "dishRunBroken": "Ta metoda ma reguły tolerancji naczynek, ale brak w niej obliczenia zaakceptowanej pary, więc nie można sprawdzić zgodności naczynek. Poproś administratora o ponowne zapisanie metody w kreatorze.",
       "reopenFailed": "Nie udało się ponownie otworzyć badania.",
       "closeFailed": "Nie udało się zmienić zgłoszenia.",
       "publishFailed": "Nie udało się opublikować sprawozdania.",
@@ -1052,7 +1053,11 @@
         "badCharacter": "Można tu używać tylko krótkich nazw, liczb, + - * / oraz nawiasów. Do bardziej złożonych przypadków użyj panelu Obliczenia.",
         "unknownName": "„{name}” nie jest ani pomiarem, ani wczesniejszym obliczeniem.",
         "dunder": "To nie jest dozwolone w formule.",
-        "noReferences": "Odwołaj się do co najmniej jednego pomiaru lub obliczenia, inaczej wynik nie będzie liczony na naczynko."
+        "noReferences": "Odwołaj się do co najmniej jednego pomiaru lub obliczenia, inaczej wynik nie będzie liczony na naczynko.",
+        "nameTaken": "„{name}” jest już pomiarem, obliczeniem lub nazwą generowanego wyniku. Wybierz inną nazwę.",
+        "nameReserved": "„{name}” jest nazwą zarezerwowaną (używają jej formuły lub Python). Wybierz inną nazwę.",
+        "targetMissing": "„{name}” nie jest już pomiarem ani obliczeniem. Wybierz inną pozycję lub ją usuń.",
+        "measurementInvalid": "Użyj krótkiej nazwy: litery, cyfry i podkreślenia, zaczynając od litery lub podkreślenia."
       },
       "finals": "Wynik raportowany",
       "finalsHint": "Wartosci certyfikowane dla tej próbki, każda uśredniona z pary zgodnych naczynek.",

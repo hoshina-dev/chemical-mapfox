@@ -179,7 +179,12 @@ function isAnswerEmpty(type: QuestionType, value: unknown): boolean {
     case "rating":
       return value === undefined || value === null;
     default:
-      return value === undefined || value === null || value === "";
+      // A whitespace-only answer is blank for a required text field.
+      return (
+        value === undefined ||
+        value === null ||
+        (typeof value === "string" && value.trim() === "")
+      );
   }
 }
 

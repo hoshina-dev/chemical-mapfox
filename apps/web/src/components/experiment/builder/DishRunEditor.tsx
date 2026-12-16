@@ -32,7 +32,7 @@ import type {
 import { useTranslations } from "next-intl";
 
 import type { FormDraft } from "@/lib/builder";
-import { generateDishFormula } from "@/lib/forms/dishFormula";
+import { ACCEPTED_PAIR_CALC, generateDishFormula, isReservedDishName } from "@/lib/forms/dishFormula";
 
 /**
  * Authoring for a dish run. The measurements taken from
@@ -64,6 +64,59 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
   const measurements = measurementsOf(labForm);
 
   const dishCalcs: DishCalculation[] = dishRun?.calculations ?? [];
+
+  const measurementIds = new Set(measurements.map((m) => m.id).filter(Boolean));
+  const isReservedName = (name: string) =>
+    name === ACCEPTED_PAIR_CALC || name.startsWith("final_");
+
+  /**
+   * A dish calculation's name must be its own: not a measurement id, a generated
+   * result name (accepted_pair, final_*), or another calculation. A collision would
+   * put the same value in the pickers below twice, which Mantine rejects, so block it
+   * here instead of letting the editor crash.
+   */
+  const nameError = (index: number): string | undefined => {
+    const name = dishCalcs[index]?.name.trim() ?? "";
+    if (name === "") return undefined;
+    if (isReservedDishName(name)) return t("error.nameReserved", { name });
+    if (measurementIds.has(name) || isReservedName(name))
+      return t("error.nameTaken", { name });
+    if (dishCalcs.some((calc, i) => i !== index && calc.name.trim() === name))
+      return t("error.nameTaken", { name });
+    return undefined;
+  };
+
+  // Names safe to offer as comparable series: unique, and never one that collides
+  // (a collision is flagged on its own field and must not duplicate an option value).
+  const calcOptionNames = [
+    ...new Set(
+      dishCalcs
+        .map((calc) => calc.name.trim())
+        .filter(
+          (name) =>
+            name !== "" &&
+            !measurementIds.has(name) &&
+            !isReservedName(name) &&
+            !isReservedDishName(name),
+        ),
+    ),
+  ];
+  // Measurement ids also feed the pickers below, so duplicates crash the same way.
+  const measurementOptionIds = [...measurementIds];
+
+  /**
+   * A measurement's short name (id) must be a valid identifier and unique: two
+   * measurements with the same id would duplicate an option value and crash the pickers.
+   */
+  const measurementError = (index: number): string | undefined => {
+    const id = measurements[index]?.id.trim() ?? "";
+    if (id === "") return undefined;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(id) || id.includes("__"))
+      return t("error.measurementInvalid");
+    if (measurements.some((m, i) => i !== index && m.id.trim() === id))
+      return t("error.nameTaken", { name: id });
+    return undefined;
+  };
 
   /** Resolve a referenced name to its per-dish series, for the preview. */
   const seriesFor = (index: number) => (name: string) => {
@@ -114,13 +167,22 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
   const comparableOptions = [
     {
       group: t("finalsFromCalculations"),
-      items: dishCalcs.map((calc) => calc.name.trim()).filter(Boolean),
+      items: calcOptionNames,
     },
     {
       group: t("finalsFromMeasurements"),
-      items: measurements.map((m) => m.id).filter(Boolean),
+      items: measurementOptionIds,
     },
   ].filter((entry) => entry.items.length > 0);
+
+  /** A rule target or reported value that no longer names a measurement or calculation. */
+  const knownTargets = new Set([...calcOptionNames, ...measurementOptionIds]);
+  const missingTargetError = (names: string[]): string | undefined => {
+    const missing = names.filter((name) => name !== "" && !knownTargets.has(name));
+    return missing.length > 0
+      ? t("error.targetMissing", { name: missing.join(", ") })
+      : undefined;
+  };
 
   const setRules = (next: DishToleranceRule[]) => setDishRun({ rules: next });
 
@@ -239,6 +301,10 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
             description={t("maxDishesHint")}
             min={2}
             max={20}
+            step={1}
+            allowDecimal={false}
+            allowNegative={false}
+            clampBehavior="strict"
             value={dishRun.maxDishes}
             onChange={(value) => {
               const max = typeof value === "number" ? value : 8;
@@ -271,6 +337,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                   label={index === 0 ? t("measurementId") : undefined}
                   placeholder={t("measurementIdPlaceholder")}
                   value={child.id}
+                  error={measurementError(index)}
                   onChange={(event) =>
                     form.setFieldValue(
                       `${childrenPath}.${index}.id`,
@@ -329,6 +396,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                       label={index === 0 ? t("calculationName") : undefined}
                       placeholder={t("calculationNamePlaceholder")}
                       value={calc.name}
+                      error={nameError(index)}
                       onChange={(event) =>
                         renameCalculation(index, event.currentTarget.value)
                       }
@@ -393,6 +461,7 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
                   label={index === 0 ? t("target") : undefined}
                   placeholder={t("targetPlaceholder")}
                   data={comparableOptions}
+                  error={missingTargetError([entry.target])}
                   value={entry.target === "" ? null : entry.target}
                   onChange={(value) =>
                     updateRule(index, {
@@ -478,16 +547,15 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
               data={[
                 {
                   group: t("finalsFromCalculations"),
-                  items: dishCalcs
-                    .map((calc) => calc.name.trim())
-                    .filter((name) => name !== ""),
+                  items: calcOptionNames,
                 },
                 {
                   group: t("finalsFromMeasurements"),
-                  items: measurements.map((m) => m.id).filter((id) => id !== ""),
+                  items: measurementOptionIds,
                 },
               ]}
               value={dishRun.finals ?? []}
+              error={missingTargetError(dishRun.finals ?? [])}
               onChange={(value) => setDishRun({ finals: value })}
               clearable
             />

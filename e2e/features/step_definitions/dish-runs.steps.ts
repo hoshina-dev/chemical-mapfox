@@ -27,7 +27,11 @@ const ENGINE_TIMEOUT = 180_000;
  * agreeing on every rule in index order — (1,2), (1,3), (2,3) — or `None`, and
  * `final_G` averages `G` over that pair. Rounding to 2 decimals happens before
  * the comparison, as the lab states its tolerance against the rounded value.
+ * It rounds halves away from zero (`round2` below), the same rule the dish-run
+ * panel uses on screen; Python's own `round()` would round 0.125 down to 0.12.
  */
+const round2 = (x: string) => `math.copysign(math.floor(abs(${x}) * 10**2 + 0.5 + 1e-9) / 10**2, ${x})`;
+const DIFF_G = `abs(${round2("G[p[0]]")} - ${round2("G[p[1]]")})`;
 const DISH_CALCULATIONS: NonNullable<TemplateBody["calculations"]> = {
   G: {
     formula:
@@ -36,13 +40,12 @@ const DISH_CALCULATIONS: NonNullable<TemplateBody["calculations"]> = {
   accepted_pair: {
     formula: [
       "pairs = [(0, 1), (0, 2), (1, 2)]",
-      "ok = [p for p in pairs if p[1] < len(G) and G[p[0]] is not None and G[p[1]] is not None and round(abs(round(G[p[0]], 2) - round(G[p[1]], 2)), 2) <= 0.3]",
+      `ok = [p for p in pairs if p[1] < len(G) and G[p[0]] is not None and G[p[1]] is not None and ${round2(DIFF_G)} <= 0.3]`,
       "[ok[0][0], ok[0][1]] if ok else None",
     ].join("\n"),
   },
   final_G: {
-    formula:
-      "round((G[accepted_pair[0]] + G[accepted_pair[1]]) / 2, 2) if accepted_pair else None",
+    formula: `${round2("(G[accepted_pair[0]] + G[accepted_pair[1]]) / 2")} if accepted_pair else None`,
   },
 };
 
@@ -82,11 +85,8 @@ const DISH_BODY: TemplateBody = {
   calculations: DISH_CALCULATIONS,
 };
 
-/**
- * A started dish-run experiment with dishes 1 and 2 measured. `B` is the same
- * on both dishes, so `secondC` alone decides whether they agree.
- */
-function seedDishRun(contextId: string, secondC: number): void {
+/** A started dish-run experiment with dishes 1 and 2 measured. */
+function seedDishRun(contextId: string, values: { B: number[]; C: number[] }): void {
   seedTicketFor(undefined, {
     id: contextId,
     name: `Experiment ${contextId}`,
@@ -95,7 +95,7 @@ function seedDishRun(contextId: string, secondC: number): void {
       {
         name: "Moisture (dishes)",
         body: DISH_BODY,
-        values: { B: [4, 4], C: [4.42, secondC] },
+        values,
       },
     ],
   });
@@ -107,7 +107,7 @@ Given(
   "a dish-run experiment {string} whose first two dishes agree",
   function (this: ChemFoxWorld, contextId: string) {
     // G = 8.42 and 8.55: a difference of 0.13, inside the 0.3 acceptable error.
-    seedDishRun(contextId, 4.55);
+    seedDishRun(contextId, { B: [4, 4], C: [4.42, 4.55] });
   },
 );
 
@@ -115,7 +115,17 @@ Given(
   "a dish-run experiment {string} whose first two dishes disagree",
   function (this: ChemFoxWorld, contextId: string) {
     // G = 8.42 and 8.90: a difference of 0.48, outside the 0.3 acceptable error.
-    seedDishRun(contextId, 4.9);
+    seedDishRun(contextId, { B: [4, 4], C: [4.42, 4.9] });
+  },
+);
+
+Given(
+  "a dish-run experiment {string} whose dishes differ by exactly the limit once a half is rounded up",
+  function (this: ChemFoxWorld, contextId: string) {
+    // G = 0.125 and 0.43. 0.125 rounds up to 0.13, a difference of exactly 0.3:
+    // agreed. Python's round() gives 0.12 (difference 0.31), which once made the
+    // panel say "agree" while Finish refused the pair.
+    seedDishRun(contextId, { B: [0, 0], C: [0.125, 0.43] });
   },
 );
 

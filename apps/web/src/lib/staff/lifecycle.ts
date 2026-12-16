@@ -165,6 +165,22 @@ export async function finish(
   if (acceptedPair && !Array.isArray(acceptedPair.result)) {
     return { success: false, error: t("dishesDisagree") };
   }
+  // A method saved broken has dish rules but no `accepted_pair`, so the check above
+  // would be skipped. Read the stored form: rules without the calculation cannot finish.
+  if (!acceptedPair) {
+    try {
+      const ticket = parseExact(await getTicketText(ref.ticketId)) as {
+        experiments: { id: string; context?: { labForm?: { dishRun?: { rules?: unknown[] } } } }[];
+      };
+      const exp = ticket.experiments.find((e) => e.id === ref.experimentId);
+      if ((exp?.context?.labForm?.dishRun?.rules?.length ?? 0) > 0) {
+        return { success: false, error: t("dishRunBroken") };
+      }
+    } catch (error) {
+      logHandledError(error, { action: "finish", contextId: room });
+      return { success: false, error: experimentManagerMessage(error, t("finishFailed")) };
+    }
+  }
 
   const results = Object.fromEntries(
     Object.entries(calculations).map(([key, calc]) => [key, calc?.result ?? ""]),

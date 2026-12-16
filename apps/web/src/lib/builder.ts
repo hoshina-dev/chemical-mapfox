@@ -13,6 +13,7 @@ import {
   generateAcceptedPairFormula,
   generateDishFormula,
   generateFinalFormula,
+  isReservedDishName,
 } from "@/lib/forms/dishFormula";
 
 export interface CalcEntry {
@@ -122,9 +123,10 @@ export function compileDishCalculations(
   const generated: ExperimentTemplate["calculations"] = {};
   const { dishRun } = labForm;
   if (!dishRun) return { generated, issues };
-  // The builder also caps maxDishes at 20. Pair generation grows quadratically.
-  if (dishRun.maxDishes > 20) {
-    return { generated, issues: ["A dish run supports at most 20 dishes."] };
+  // maxDishes must be a whole number from 2 (a pair to compare) to 20 (pair
+  // generation grows quadratically).
+  if (!Number.isInteger(dishRun.maxDishes) || dishRun.maxDishes < 2 || dishRun.maxDishes > 20) {
+    return { generated, issues: ["A dish run allows a whole number of dishes from 2 to 20."] };
   }
   const group = readDishGroup(labForm);
   if (!group) {
@@ -142,6 +144,18 @@ export function compileDishCalculations(
     const name = entry.name.trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.includes("__") || seen.has(name)) {
       issues.push(`Dish calculation '${entry.name}' needs a unique identifier.`);
+      continue;
+    }
+    // A name that reuses a measurement ID or a generated result name (accepted_pair,
+    // final_*) would collide downstream — reject it rather than generate the clash.
+    if (measurements.has(name) || name === ACCEPTED_PAIR_CALC || name.startsWith("final_")) {
+      issues.push(`Dish calculation '${name}' must not reuse a measurement ID or a generated result name.`);
+      continue;
+    }
+    // Names the generated Python itself uses (pairs, ok, p), the engine's builtins and
+    // Python keywords would break or shadow the generated formulas.
+    if (isReservedDishName(name)) {
+      issues.push(`Dish calculation '${name}' is a reserved name (Python keyword, engine builtin or generated variable); choose another.`);
       continue;
     }
     seen.add(name);
@@ -169,6 +183,9 @@ export function compileDishCalculations(
 
   if (finals.length > 0 && dishRun.rules.length === 0) {
     issues.push("Add a dish tolerance rule before choosing a value to report.");
+  }
+  if (finals.length === 0 && dishRun.rules.length > 0) {
+    issues.push("Choose a value to report, or the dish tolerance rules produce no accepted pair.");
   }
   for (const target of finals) {
     if (resolveSeries(target) === undefined) {
