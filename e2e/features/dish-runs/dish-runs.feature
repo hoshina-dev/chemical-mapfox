@@ -39,6 +39,16 @@ Feature: Dish runs in the lab workspace
     And dish 3 should be offered for measuring
     And finishing the experiment should be blocked
 
+  Scenario: A difference on the limit after rounding a half up agrees on screen and on finishing
+    Given a dish-run experiment "ctx-dish-half" whose dishes differ by exactly the limit once a half is rounded up
+    When I visit "/internal/experiment/ctx-dish-half"
+    And I compare the dishes
+    Then the dish run should say "Dishes 1 and 2 agree — this sample is ready to submit"
+    And dishes 1 and 2 should be the accepted pair
+    When I finish the experiment "ctx-dish-half"
+    Then ticket "ctx-dish-half" should be in the "COMPLETED" stage
+    And experiment-manager stored the result "0.28" for "final_G" on "ctx-dish-half"
+
   Scenario: A method without dishes is unaffected
     Given an experiment "ctx-no-dishes" is at the "IN_PROGRESS" stage
     When I visit "/internal/experiment/ctx-no-dishes"
