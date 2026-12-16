@@ -124,7 +124,8 @@ export async function updateProfile(
   try {
     const updated = await usersApi.usersIdIdPatch(session.userId, {
       name,
-      phoneNumber: phoneNumber.length > 0 ? phoneNumber : "",
+      // optional: left out when empty (custapi's e164 check refuses "")
+      ...(phoneNumber.length > 0 ? { phoneNumber } : {}),
       ...(avatarUrl !== undefined ? { avatarUrl } : {}),
     });
 
