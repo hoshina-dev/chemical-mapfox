@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocalStorage } from "@mantine/hooks";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { useMemo, useState } from "react";
@@ -18,9 +19,14 @@ import {
 import type { EnrichedTicket } from "@/lib/internal/experiments";
 import { statusTranslationKey } from "@/lib/experiment/statusI18n";
 import { statusMeta } from "@/lib/experiment/tickets";
+import {
+  DEFAULT_SORT,
+  parseStoredSort,
+  SORT_STORAGE_KEY,
+  type Sort,
+  type SortField,
+} from "@/lib/internal/experimentSort";
 
-type SortField = "experiment" | "requester" | "status" | "createdAt" | "updatedAt";
-type SortDir = "asc" | "desc";
 type Group = "all" | "active" | "pending" | "done";
 
 const PENDING_STATUSES = ["requested", "open", "received", "pending", "sample_received"];
@@ -111,8 +117,12 @@ export function AdminExperimentsView({ tickets }: { tickets: EnrichedTicket[] })
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [activeGroup, setActiveGroup] = useState<Group>("all");
-  const [sortField, setSortField] = useState<SortField>("updatedAt");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [sort, setSort] = useLocalStorage<Sort>({
+    key: SORT_STORAGE_KEY,
+    defaultValue: DEFAULT_SORT,
+    deserialize: parseStoredSort,
+  });
+  const { field: sortField, dir: sortDir } = sort;
 
   const counts = useMemo(() => {
     const result: Record<Group, number> = { all: tickets.length, active: 0, pending: 0, done: 0 };
@@ -156,12 +166,11 @@ export function AdminExperimentsView({ tickets }: { tickets: EnrichedTicket[] })
   }, [tickets, query, statusFilter, activeGroup, sortField, sortDir]);
 
   function toggleSort(field: SortField) {
-    if (field === sortField) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    } else {
-      setSortField(field);
-      setSortDir("asc");
-    }
+    setSort((current) =>
+      current.field === field
+        ? { field, dir: current.dir === "asc" ? "desc" : "asc" }
+        : { field, dir: "asc" },
+    );
   }
 
   function selectGroup(group: Group) {
