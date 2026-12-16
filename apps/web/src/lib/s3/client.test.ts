@@ -14,11 +14,14 @@ describe("createS3ClientConfig", () => {
     expect(createS3ClientConfig()).toEqual({});
   });
 
-  it("uses the AWS-compatible auto region for endpoint-based S3 providers", () => {
+  it("uses the AWS-compatible auto region and path-style URLs for endpoint-based S3 providers", () => {
+    // path style: the bucket goes in the path, not the host name (bucket.local-s3mock
+    // does not resolve; R2 accepts both)
     process.env.S3_ENDPOINT = "https://example.r2.cloudflarestorage.com";
 
     expect(createS3ClientConfig()).toEqual({
       endpoint: "https://example.r2.cloudflarestorage.com",
+      forcePathStyle: true,
       region: "auto",
     });
   });
@@ -32,6 +35,7 @@ describe("createS3ClientConfig", () => {
     expect(createS3ClientConfig()).toEqual({
       region: "us-east-1",
       endpoint: "https://s3.us-east-1.amazonaws.com",
+      forcePathStyle: true,
       credentials: {
         accessKeyId: "access-key",
         secretAccessKey: "secret-key",

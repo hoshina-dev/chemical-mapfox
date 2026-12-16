@@ -8,7 +8,11 @@ export function createS3ClientConfig() {
 
   return {
     ...(process.env.S3_REGION ? { region: process.env.S3_REGION } : {}),
-    ...(process.env.S3_ENDPOINT ? { endpoint: process.env.S3_ENDPOINT } : {}),
+    // a custom endpoint (R2, the local S3 mock) is addressed path-style, as experiment-manager
+    // does: the default puts the bucket in the host name (hoshina.local-s3mock: ENOTFOUND)
+    ...(process.env.S3_ENDPOINT
+      ? { endpoint: process.env.S3_ENDPOINT, forcePathStyle: true }
+      : {}),
     ...(process.env.S3_ENDPOINT && !process.env.S3_REGION
       ? { region: "auto" }
       : {}),
