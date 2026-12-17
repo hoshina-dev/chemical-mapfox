@@ -11,6 +11,7 @@ Name | Type
 `description` | string
 `email` | string
 `id` | string
+`metadata` | object
 `name` | string
 `phoneNumber` | string
 `researchCategories` | Array&lt;string&gt;
@@ -30,6 +31,7 @@ const example = {
   "description": Senior researcher specializing in quantum computing,
   "email": user@example.com,
   "id": 550e8400-e29b-41d4-a716-446655440000,
+  "metadata": null,
   "name": John Doe,
   "phoneNumber": +1234567890,
   "researchCategories": [QuantumComputing, Qiskit, Cryogenics],

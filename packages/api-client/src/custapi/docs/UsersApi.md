@@ -433,7 +433,7 @@ No authorization required
 
 Update a user
 
-Update an existing user by ID (partial updates supported)
+Update an existing user by ID (partial updates supported). metadata is merged by top-level key; set a key to null to delete it.
 
 ### Example
 

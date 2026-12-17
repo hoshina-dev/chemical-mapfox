@@ -161,6 +161,7 @@ export function userDetailWire(user: DbUser) {
     role: user.role,
     avatar_url: user.avatarUrl ?? null,
     research_categories: [],
+    metadata: {},
     created_at: ISO,
     updated_at: ISO,
   };
@@ -175,6 +176,7 @@ export function userWire(user: DbUser) {
     role: user.role,
     avatar_url: user.avatarUrl ?? null,
     research_categories: [],
+    metadata: {},
     created_at: ISO,
     updated_at: ISO,
   };

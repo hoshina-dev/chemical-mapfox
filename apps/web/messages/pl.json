@@ -57,16 +57,19 @@
       "currentPasswordRequired": "Aktualne hasło jest wymagane.",
       "passwordMinLength": "Hasło musi mieć co najmniej 8 znaków.",
       "confirmPasswordRequired": "Potwierdź nowe hasło.",
-      "passwordMismatch": "Nowe hasła nie są zgodne."
+      "passwordMismatch": "Nowe hasła nie są zgodne.",
+      "organizationTooLong": "Nazwa organizacji może mieć maksymalnie {max} znaków."
     },
     "profile": {
       "title": "Profil",
-      "subtitle": "Zaktualizuj zdjęcie, imię i nazwisko oraz numer telefonu.",
+      "subtitle": "Zaktualizuj zdjęcie, imię i nazwisko, numer telefonu oraz organizację.",
       "name": "Imię i nazwisko",
       "email": "E-mail",
       "emailReadOnly": "Adresu e-mail nie można zmienić.",
       "phone": "Telefon",
       "phoneOptional": "Opcjonalnie",
+      "organization": "Organizacja",
+      "organizationHint": "Opcjonalnie. Firma lub instytucja, w której pracujesz.",
       "photo": "Zdjęcie profilowe",
       "photoHint": "JPEG, PNG lub WebP · maks. 1 MB",
       "changePhoto": "Zmień zdjęcie profilowe",

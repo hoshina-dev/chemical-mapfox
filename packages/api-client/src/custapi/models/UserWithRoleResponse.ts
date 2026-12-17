@@ -72,6 +72,12 @@ export interface UserWithRoleResponse {
     memberRole?: MemberRole;
     /**
      * 
+     * @type {object}
+     * @memberof UserWithRoleResponse
+     */
+    metadata: object;
+    /**
+     * 
      * @type {string}
      * @memberof UserWithRoleResponse
      */
@@ -118,6 +124,7 @@ export function instanceOfUserWithRoleResponse(value: object): value is UserWith
     if ((!('createdAt' in value) && !('created_at' in value)) || (record['createdAt'] === undefined && record['created_at'] === undefined)) return false;
     if (!('email' in value) || record['email'] === undefined) return false;
     if (!('id' in value) || record['id'] === undefined) return false;
+    if (!('metadata' in value) || record['metadata'] === undefined) return false;
     if (!('name' in value) || record['name'] === undefined) return false;
     if ((!('researchCategories' in value) && !('research_categories' in value)) || (record['researchCategories'] === undefined && record['research_categories'] === undefined)) return false;
     if (!('role' in value) || record['role'] === undefined) return false;
@@ -141,6 +148,7 @@ export function UserWithRoleResponseFromJSONTyped(json: any, ignoreDiscriminator
         'email': json['email'],
         'id': json['id'],
         'memberRole': json['member_role'] == null ? undefined : MemberRoleFromJSON(json['member_role']),
+        'metadata': json['metadata'],
         'name': json['name'],
         'phoneNumber': json['phone_number'] == null ? undefined : json['phone_number'],
         'researchCategories': json['research_categories'],
@@ -167,6 +175,7 @@ export function UserWithRoleResponseToJSONTyped(value?: UserWithRoleResponse | n
         'email': value['email'],
         'id': value['id'],
         'member_role': MemberRoleToJSON(value['memberRole']),
+        'metadata': value['metadata'],
         'name': value['name'],
         'phone_number': value['phoneNumber'],
         'research_categories': value['researchCategories'],

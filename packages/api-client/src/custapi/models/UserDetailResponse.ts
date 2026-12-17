@@ -59,6 +59,12 @@ export interface UserDetailResponse {
     id: string;
     /**
      * 
+     * @type {object}
+     * @memberof UserDetailResponse
+     */
+    metadata: object;
+    /**
+     * 
      * @type {string}
      * @memberof UserDetailResponse
      */
@@ -105,6 +111,7 @@ export function instanceOfUserDetailResponse(value: object): value is UserDetail
     if ((!('createdAt' in value) && !('created_at' in value)) || (record['createdAt'] === undefined && record['created_at'] === undefined)) return false;
     if (!('email' in value) || record['email'] === undefined) return false;
     if (!('id' in value) || record['id'] === undefined) return false;
+    if (!('metadata' in value) || record['metadata'] === undefined) return false;
     if (!('name' in value) || record['name'] === undefined) return false;
     if ((!('researchCategories' in value) && !('research_categories' in value)) || (record['researchCategories'] === undefined && record['research_categories'] === undefined)) return false;
     if (!('role' in value) || record['role'] === undefined) return false;
@@ -127,6 +134,7 @@ export function UserDetailResponseFromJSONTyped(json: any, ignoreDiscriminator: 
         'description': json['description'] == null ? undefined : json['description'],
         'email': json['email'],
         'id': json['id'],
+        'metadata': json['metadata'],
         'name': json['name'],
         'phoneNumber': json['phone_number'] == null ? undefined : json['phone_number'],
         'researchCategories': json['research_categories'],
@@ -152,6 +160,7 @@ export function UserDetailResponseToJSONTyped(value?: UserDetailResponse | null,
         'description': value['description'],
         'email': value['email'],
         'id': value['id'],
+        'metadata': value['metadata'],
         'name': value['name'],
         'phone_number': value['phoneNumber'],
         'research_categories': value['researchCategories'],

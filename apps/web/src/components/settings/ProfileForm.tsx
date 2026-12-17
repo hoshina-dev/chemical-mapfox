@@ -19,6 +19,7 @@ import { useState, useTransition } from "react";
 import { updateProfile } from "@/app/actions/account";
 import { AvatarCropModal } from "@/components/settings/AvatarCropModal";
 import { UserAvatar } from "@/components/UserAvatar";
+import { ORGANIZATION_MAX_LENGTH } from "@/lib/custapi/userMetadata";
 
 const MAX_FILE_SIZE = 1 * 1024 * 1024; // 1MB
 const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
@@ -27,11 +28,13 @@ export function ProfileForm({
   name,
   email,
   phoneNumber,
+  organization,
   avatarUrl,
 }: {
   name: string;
   email: string;
   phoneNumber?: string;
+  organization?: string;
   avatarUrl?: string;
 }) {
   const t = useTranslations("settings.profile");
@@ -42,6 +45,7 @@ export function ProfileForm({
   const [fieldErrors, setFieldErrors] = useState<{
     name?: string[];
     phoneNumber?: string[];
+    organization?: string[];
   }>({});
   const [saved, setSaved] = useState(false);
 
@@ -190,6 +194,15 @@ export function ProfileForm({
             defaultValue={phoneNumber ?? ""}
             description={t("phoneOptional")}
             error={fieldErrors.phoneNumber?.[0]}
+            disabled={pending}
+          />
+          <TextInput
+            name="organization"
+            label={t("organization")}
+            defaultValue={organization ?? ""}
+            description={t("organizationHint")}
+            maxLength={ORGANIZATION_MAX_LENGTH}
+            error={fieldErrors.organization?.[0]}
             disabled={pending}
           />
 

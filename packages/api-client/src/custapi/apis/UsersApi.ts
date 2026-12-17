@@ -401,7 +401,7 @@ export class UsersApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update an existing user by ID (partial updates supported)
+     * Update an existing user by ID (partial updates supported). metadata is merged by top-level key; set a key to null to delete it.
      * Update a user
      */
     async usersIdIdPatchRaw(requestParameters: UsersIdIdPatchRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UserResponse>> {
@@ -412,7 +412,7 @@ export class UsersApi extends runtime.BaseAPI {
     }
 
     /**
-     * Update an existing user by ID (partial updates supported)
+     * Update an existing user by ID (partial updates supported). metadata is merged by top-level key; set a key to null to delete it.
      * Update a user
      */
     async usersIdIdPatch(id: string, user: UpdateUserRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UserResponse> {

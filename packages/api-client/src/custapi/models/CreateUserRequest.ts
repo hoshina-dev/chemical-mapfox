@@ -38,6 +38,12 @@ export interface CreateUserRequest {
      */
     email: string;
     /**
+     * Free-form JSON object defined by each consumer app; keys with null values are dropped
+     * @type {object}
+     * @memberof CreateUserRequest
+     */
+    metadata?: object;
+    /**
      * 
      * @type {string}
      * @memberof CreateUserRequest
@@ -93,6 +99,7 @@ export function CreateUserRequestFromJSONTyped(json: any, ignoreDiscriminator: b
         'avatarUrl': json['avatar_url'] == null ? undefined : json['avatar_url'],
         'description': json['description'] == null ? undefined : json['description'],
         'email': json['email'],
+        'metadata': json['metadata'] == null ? undefined : json['metadata'],
         'name': json['name'],
         'password': json['password'],
         'phoneNumber': json['phone_number'] == null ? undefined : json['phone_number'],
@@ -115,6 +122,7 @@ export function CreateUserRequestToJSONTyped(value?: CreateUserRequest | null, i
         'avatar_url': value['avatarUrl'],
         'description': value['description'],
         'email': value['email'],
+        'metadata': value['metadata'],
         'name': value['name'],
         'password': value['password'],
         'phone_number': value['phoneNumber'],

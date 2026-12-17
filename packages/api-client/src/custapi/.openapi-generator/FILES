@@ -1,4 +1,5 @@
 .openapi-generator-ignore
+apis/HealthApi.ts
 apis/OrganizationsApi.ts
 apis/UsersApi.ts
 apis/index.ts
@@ -7,6 +8,7 @@ docs/CreateOrganizationRequest.md
 docs/CreateUserRequest.md
 docs/ErrorResponse.md
 docs/GetOrganizationsByIDsRequest.md
+docs/HealthApi.md
 docs/MemberRole.md
 docs/OrganizationCoord.md
 docs/OrganizationResponse.md

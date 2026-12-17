@@ -9,6 +9,7 @@ Name | Type
 `avatarUrl` | string
 `description` | string
 `email` | string
+`metadata` | object
 `name` | string
 `password` | string
 `phoneNumber` | string
@@ -25,6 +26,7 @@ const example = {
   "avatarUrl": https://example.com/avatar.jpg,
   "description": Senior researcher specializing in quantum computing,
   "email": user@example.com,
+  "metadata": null,
   "name": John Doe,
   "password": PassWord123!,
   "phoneNumber": +1234567890,

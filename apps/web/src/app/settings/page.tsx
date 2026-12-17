@@ -9,6 +9,7 @@ import { SignOutEverywhere } from "@/components/settings/SignOutEverywhere";
 import { Breadcrumbs } from "@/components/internal/Breadcrumbs";
 import { requireSession } from "@/lib/auth/dal";
 import { usersApi } from "@/lib/custapi/client";
+import { readUserOrganization } from "@/lib/custapi/userMetadata";
 import { logHandledError } from "@/lib/log/handled";
 import { listUserGrants, type ConnectedApp } from "@/lib/oauth/store";
 import { getNotificationPreferences } from "@/lib/experiment-manager/notification-preferences";
@@ -50,6 +51,7 @@ async function SettingsPageContent() {
   let name = session.name;
   let email = session.email;
   let phoneNumber: string | undefined;
+  let organization: string | undefined;
   let avatarUrl: string | undefined = session.avatarUrl;
   let profileLoadError: string | null = null;
 
@@ -58,6 +60,7 @@ async function SettingsPageContent() {
     name = user.name;
     email = user.email;
     phoneNumber = user.phoneNumber;
+    organization = readUserOrganization(user.metadata);
     avatarUrl = user.avatarUrl;
   } catch (error) {
     profileLoadError =
@@ -114,6 +117,7 @@ async function SettingsPageContent() {
             name={name}
             email={email}
             phoneNumber={phoneNumber}
+            organization={organization}
             avatarUrl={avatarUrl}
           />
         )}

@@ -19,6 +19,10 @@ import {
   updateUserSessions,
 } from "@/lib/auth/sessionStore";
 import { usersApi } from "@/lib/custapi/client";
+import {
+  ORGANIZATION_KEY,
+  ORGANIZATION_MAX_LENGTH,
+} from "@/lib/custapi/userMetadata";
 import { logHandledError } from "@/lib/log/handled";
 import { uploadImageToS3 } from "@/lib/s3/client";
 import { settingsPath } from "@/lib/settings/routes";
@@ -36,7 +40,11 @@ export type ProfileActionResult =
   | {
       success: false;
       error?: string;
-      errors?: { name?: string[]; phoneNumber?: string[] };
+      errors?: {
+        name?: string[];
+        phoneNumber?: string[];
+        organization?: string[];
+      };
     };
 
 export type ChangePasswordActionResult =
@@ -76,18 +84,27 @@ export async function updateProfile(
   const schema = z.object({
     name: z.string().min(1, { message: tValidation("nameRequired") }).trim(),
     phoneNumber: z.string().trim(),
+    organization: z
+      .string()
+      .trim()
+      .max(ORGANIZATION_MAX_LENGTH, {
+        message: tValidation("organizationTooLong", {
+          max: ORGANIZATION_MAX_LENGTH,
+        }),
+      }),
   });
 
   const parsed = schema.safeParse({
     name: formData.get("name"),
     phoneNumber: formData.get("phoneNumber") ?? "",
+    organization: formData.get("organization") ?? "",
   });
 
   if (!parsed.success) {
     return { success: false, errors: parsed.error.flatten().fieldErrors };
   }
 
-  const { name, phoneNumber } = parsed.data;
+  const { name, phoneNumber, organization } = parsed.data;
   const avatar = formData.get("avatar");
 
   let avatarUrl: string | undefined;
@@ -127,6 +144,9 @@ export async function updateProfile(
       // optional: left out when empty (custapi's e164 check refuses "")
       ...(phoneNumber.length > 0 ? { phoneNumber } : {}),
       ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+      metadata: {
+        [ORGANIZATION_KEY]: organization.length > 0 ? organization : null,
+      },
     });
 
     await updateUserSessions(session.userId, {

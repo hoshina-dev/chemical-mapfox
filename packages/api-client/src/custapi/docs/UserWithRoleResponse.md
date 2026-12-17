@@ -12,6 +12,7 @@ Name | Type
 `email` | string
 `id` | string
 `memberRole` | [MemberRole](MemberRole.md)
+`metadata` | object
 `name` | string
 `phoneNumber` | string
 `researchCategories` | Array&lt;string&gt;
@@ -32,6 +33,7 @@ const example = {
   "email": user@example.com,
   "id": 550e8400-e29b-41d4-a716-446655440000,
   "memberRole": null,
+  "metadata": null,
   "name": John Doe,
   "phoneNumber": +1234567890,
   "researchCategories": [QuantumComputing, Qiskit, Cryogenics],

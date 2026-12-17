@@ -38,6 +38,12 @@ export interface UpdateUserRequest {
      */
     email?: string;
     /**
+     * Merged into existing metadata by top-level key; a null value deletes that key
+     * @type {object}
+     * @memberof UpdateUserRequest
+     */
+    metadata?: object;
+    /**
      * 
      * @type {string}
      * @memberof UpdateUserRequest
@@ -89,6 +95,7 @@ export function UpdateUserRequestFromJSONTyped(json: any, ignoreDiscriminator: b
         'avatarUrl': json['avatar_url'] == null ? undefined : json['avatar_url'],
         'description': json['description'] == null ? undefined : json['description'],
         'email': json['email'] == null ? undefined : json['email'],
+        'metadata': json['metadata'] == null ? undefined : json['metadata'],
         'name': json['name'] == null ? undefined : json['name'],
         'password': json['password'] == null ? undefined : json['password'],
         'phoneNumber': json['phone_number'] == null ? undefined : json['phone_number'],
@@ -111,6 +118,7 @@ export function UpdateUserRequestToJSONTyped(value?: UpdateUserRequest | null, i
         'avatar_url': value['avatarUrl'],
         'description': value['description'],
         'email': value['email'],
+        'metadata': value['metadata'],
         'name': value['name'],
         'password': value['password'],
         'phone_number': value['phoneNumber'],
