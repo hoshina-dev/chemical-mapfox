@@ -225,11 +225,6 @@ export const GUIDE_SECTION_FIGURES: Record<
     forms: "staff-template-builder",
     calculations: "staff-builder-calculations",
   },
-  "docs.staff.aiAssistants": {
-    consent: "staff-mcp-consent",
-    unknownApp: "staff-mcp-consent-unknown-app",
-    disconnect: "staff-connected-apps",
-  },
 };
 
 /** Filename as stored on disk (always `.webp`). */

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash, randomUUID } from "node:crypto";
+
 import type { FormDoc } from "@repo/forms";
 
 import { withDishCount } from "@/lib/forms/dishCount";
@@ -8,6 +10,8 @@ import {
   DownstreamTimeoutError,
   loggedFetch,
 } from "@/lib/log/downstream";
+import { logHandledError } from "@/lib/log/handled";
+import { getRedis } from "@/lib/redis/client";
 
 import { getExperimentManagerUrl } from "./config";
 
@@ -244,14 +248,26 @@ export const listTemplates = (actor: string | undefined, sampleTypeId: string) =
 export const getTemplate = (actor: string | undefined, id: string) =>
   stFetch<ExperimentTemplate>(`/experiment-templates/${id}`, { actor });
 
+export function getTemplateRevision(t: ExperimentTemplate): string {
+  const content = JSON.stringify(
+    [t.id, t.updatedAt, t.name, t.description, t.template],
+    (_key, value: unknown) => {
+      if (value === null || typeof value !== "object" || Array.isArray(value)) {
+        return value;
+      }
+      const record = value as Record<string, unknown>;
+      return Object.fromEntries(Object.keys(record).sort().map((key) => [key, record[key]]));
+    },
+  );
+  return createHash("sha256").update(content).digest("hex");
+}
+
 export interface TemplateBody {
   name: string;
   description?: string | null;
   template: Record<string, unknown>;
 }
 
-// Every template save goes through these two: the dish group's count always follows
-// Max dishes (see withDishCount).
 export const createTemplate = (actor: string, sampleTypeId: string, body: TemplateBody) =>
   stFetch<ExperimentTemplate>(`/sample-types/${sampleTypeId}/experiment-templates`, {
     actor,
@@ -259,12 +275,44 @@ export const createTemplate = (actor: string, sampleTypeId: string, body: Templa
     body: json({ ...body, template: withDishCount(body.template) }),
   });
 
-export const updateTemplate = (actor: string, id: string, body: TemplateBody) =>
-  stFetch<ExperimentTemplate>(`/experiment-templates/${id}`, {
-    actor,
-    method: "PUT",
-    body: json({ ...body, template: withDishCount(body.template) }),
-  });
+export async function updateTemplate(
+  actor: string,
+  id: string,
+  edit: TemplateBody | ((current: ExperimentTemplate) => TemplateBody | null),
+): Promise<ExperimentTemplate> {
+  // Experiment Manager exposes a full PUT. Serialize ChemFox writers around a patch's read and PUT.
+  const redis = getRedis();
+  const key = `template:write:${id}`;
+  const owner = randomUUID();
+  // A patch makes up to two 30-second downstream requests.
+  if (!(await redis.set(key, owner, "EX", 75, "NX"))) {
+    throw new ExperimentManagerError("Template edit in progress", 409);
+  }
+
+  try {
+    let body: TemplateBody;
+    if (typeof edit === "function") {
+      const current = await getTemplate(actor, id);
+      const patch = edit(current);
+      if (!patch) return current;
+      body = patch;
+    } else {
+      body = { ...edit, template: withDishCount(edit.template) };
+    }
+    return await stFetch<ExperimentTemplate>(`/experiment-templates/${id}`, {
+      actor,
+      method: "PUT",
+      body: json(body),
+    });
+  } finally {
+    await redis.eval(
+      `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end`,
+      1,
+      key,
+      owner,
+    ).catch((error: unknown) => logHandledError(error, { op: "updateTemplate.release" }));
+  }
+}
 
 export const deleteTemplate = (actor: string, id: string) =>
   stFetch<void>(`/experiment-templates/${id}`, { actor, method: "DELETE" });

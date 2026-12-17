@@ -25,6 +25,7 @@ import type {
   CalculationOutcome,
 } from "@/lib/calculations/types";
 import { templateToCalculationDryRun } from "@/lib/experiment/templates";
+import { normalizeDishColumns } from "@/lib/forms/dishColumns";
 
 interface CalculationTesterProps {
   template: ExperimentTemplate;
@@ -72,7 +73,7 @@ export function CalculationTester({
   const names = Object.keys(template.calculations);
 
   const run = () => {
-    const values = capture();
+    const values = normalizeDishColumns(template.labForm, capture());
     startTransition(async () => {
       try {
         const { report: next } = await evaluateCalculations(

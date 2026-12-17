@@ -76,9 +76,9 @@ by switching the navbar language control (and `NEXT_LOCALE`).
 | `staff-builder-calculations.webp` | Done | Wtr template calculations |
 | `staff-pdf-editor.webp` | Done | Wtr template PDF editor |
 | `staff-component-reference.webp` | Done | Done | Prod `/internal/docs/string` |
-| `staff-mcp-consent.webp` | Done | Done | Captured against local catalogue stack |
-| `staff-mcp-consent-unknown-app.webp` | Done | Done | Captured against local catalogue stack |
-| `staff-connected-apps.webp` | Done | Done | Captured against local catalogue stack |
+| `staff-mcp-consent.webp` | Refresh needed | Refresh needed | Hidden from the guide until the current permissions are captured |
+| `staff-mcp-consent-unknown-app.webp` | Refresh needed | Refresh needed | Hidden from the guide until the current permissions are captured |
+| `staff-connected-apps.webp` | Refresh needed | Refresh needed | Hidden from the guide until the current permissions are captured |
 
 Re-run helpers (credentials via env, not committed):
 

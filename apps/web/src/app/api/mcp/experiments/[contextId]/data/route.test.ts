@@ -49,6 +49,13 @@ describe("MCP experiment data download", () => {
     expect((await download("wrong-resource")).status).toBe(401);
     vi.mocked(resolveAccessToken).mockResolvedValue({ ...actor, role: "user" });
     expect((await download("client")).status).toBe(403);
+    vi.mocked(resolveAccessToken).mockResolvedValue({
+      ...actor,
+      scope: "catalogue:read templates:manage",
+    });
+    const restricted = await download("catalogue-only");
+    expect(restricted.status).toBe(403);
+    expect(await restricted.json()).toEqual({ error: "insufficient_scope" });
     expect(readExperimentData).not.toHaveBeenCalled();
   });
 

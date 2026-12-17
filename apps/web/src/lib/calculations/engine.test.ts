@@ -1,8 +1,12 @@
-import { localDateString } from "@repo/forms";
+import { type ExperimentTemplate, localDateString } from "@repo/forms";
 import { loadPyodide } from "pyodide";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { compileDishCalculations } from "@/lib/builder";
 import type { CalculationDryRunResponse } from "@/lib/calculations/types";
+import { resolveDishRun } from "@/lib/forms/dishRunResolve";
+import { printableResults } from "@/lib/report/reportTable";
+import { inspectFormulas } from "@/lib/staff/formulas";
 
 import { ENGINE_SOURCE } from "./engineSource";
 
@@ -58,6 +62,97 @@ function draft(calculations: Record<string, string>, values: Record<string, unkn
 function outcomes(body: unknown) {
   return run(body).report.calculations;
 }
+
+const worksheet: ExperimentTemplate["labForm"] = {
+  name: "Total moisture",
+  questions: [{
+    id: "dishes",
+    type: "repeatable-group",
+    label: "Dish",
+    config: {
+      count: 4,
+      questions: [
+        { id: "dish_mass", type: "number", label: "Dish and lid (g)" },
+        { id: "sample_mass", type: "number", label: "Sample (g)" },
+        { id: "after_mass", type: "number", label: "Mass after drying (g)" },
+      ],
+    },
+  }],
+  dishRun: {
+    group: "dishes",
+    maxDishes: 4,
+    rules: [{ target: "wtrx", label: "Total moisture", limit: { kind: "absolute", value: 0.3 }, decimals: 1 }],
+    calculations: [{ name: "wtrx", expression: "(dish_mass + sample_mass - after_mass) / sample_mass * 100" }],
+    finals: ["wtrx"],
+    rounding: "excel",
+    roundBeforeAveraging: true,
+  },
+};
+
+describe("worksheet dish results", () => {
+  it.each([
+    [8.5, 8.3, 8.5, 8.3, 8.4],
+    [13.3, 13.1, 13.3, 13.1, 13.2],
+    [14.5, 14.2, 14.5, 14.2, 14.4],
+    [14.5, 14.1, 14.5, 14.1, null],
+    [8.25, 8.25, 8.3, 8.3, 8.3],
+    [8.25, 8.6, 8.3, 8.6, 8.5],
+    [8.46, 8.36, 8.5, 8.4, 8.5],
+  ])("reads %s and %s, reports %s/%s → %s", async (first, second, roundedA, roundedB, final) => {
+    const { generated, issues } = compileDishCalculations(worksheet);
+    const template: ExperimentTemplate = {
+      clientForm: { name: "Client", questions: [] },
+      labForm: worksheet,
+      calculations: generated,
+    };
+    expect(issues).toEqual([]);
+    expect(inspectFormulas(template)).toEqual([]);
+
+    const values = { dish_mass: [200, 200], sample_mass: [100, 100], after_mass: [300 - first, 300 - second] };
+    const engine = run({ ...template, values });
+    const pair = final === null ? null : [0, 1];
+    const persisted = JSON.parse(engine.calculations);
+    expect(persisted.accepted_pair.result).toEqual(pair);
+    expect(persisted.final_wtrx.result).toBe(final);
+    expect(printableResults(template)).toEqual(["final_wtrx"]);
+
+    const lab = await resolveDishRun(template, values, async (request) => run(request).report);
+    expect(lab.phase).toBe(final === null ? "AWAITING_NEXT_DISH" : "DONE");
+    expect(lab.acceptedPair).toEqual(final === null ? null : [1, 2]);
+    expect(lab.pairs[0]?.rules[0]).toMatchObject({ valueA: roundedA, valueB: roundedB });
+    expect(lab.reported[0]?.value).toBe(final);
+  });
+
+  it("keeps the rounding of frozen templates saved with Python round()", async () => {
+    const labForm = {
+      ...worksheet,
+      dishRun: { ...worksheet.dishRun!, rounding: undefined, roundBeforeAveraging: undefined },
+    };
+    const { generated } = compileDishCalculations({
+      ...labForm,
+      dishRun: { ...labForm.dishRun, rounding: "half-even" },
+    });
+    const template = {
+      clientForm: { name: "Client", questions: [] },
+      labForm,
+      calculations: generated,
+    };
+    const values = { dish_mass: [200, 200], sample_mass: [100, 100], after_mass: [291.75, 291.75] };
+    const lab = await resolveDishRun(template, values, async (request) => run(request).report);
+    expect(lab.pairs[0]?.rules[0]).toMatchObject({ valueA: 8.2, valueB: 8.2 });
+    expect(lab.reported[0]?.value).toBe(8.2);
+  });
+
+  it("can round comparison readings while averaging the raw pair", () => {
+    const labForm = {
+      ...worksheet,
+      dishRun: { ...worksheet.dishRun!, roundBeforeAveraging: false },
+    };
+    const { generated } = compileDishCalculations(labForm);
+    const values = { dish_mass: [200, 200], sample_mass: [100, 100], after_mass: [291.54, 291.64] };
+    expect(outcomes({ labForm, calculations: generated, values }).final_wtrx?.result).toBe(8.4);
+  });
+});
 
 describe("calculation engine", () => {
   it("runs on CPython 3.12, like the backend", () => {

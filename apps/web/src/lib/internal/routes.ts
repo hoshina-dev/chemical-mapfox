@@ -63,6 +63,10 @@ export function templateBuilderPath(ref: TemplateRef) {
   return `${BASE}/onboarding/${ref.sampleId}/${ref.templateId}`;
 }
 
+export function templateWorksheetPath(ref: TemplateRef, verificationId: string) {
+  return `${templateBuilderPath(ref)}/verify/${verificationId}`;
+}
+
 /** The sample type's report form (blank PDF + results table). */
 /** The sample's client form: asked once per request, before each method's own questions. */
 export function sampleClientFormPath(sampleId: string) {

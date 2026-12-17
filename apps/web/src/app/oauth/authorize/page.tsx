@@ -4,10 +4,10 @@ import {
   Button,
   Checkbox,
   Container,
+  Fieldset,
   Group,
-  List,
-  ListItem,
   Paper,
+  Radio,
   Stack,
   Text,
   Title,
@@ -25,15 +25,9 @@ import {
   validateAuthorizeRequest,
 } from "@/lib/oauth/authorize";
 import { isKnownAiRedirect, redirectHost } from "@/lib/oauth/redirect";
-import { WRITE_SCOPES } from "@/lib/oauth/scopes";
+import { CATALOGUE_LEVELS, OPTIONAL_SCOPES, SCOPE_COPY } from "@/lib/oauth/scopes";
 
 export const dynamic = "force-dynamic";
-
-const SCOPE_LABEL = {
-  "experiments:write": "scope.experimentsWrite",
-  "templates:write": "scope.templatesWrite",
-  "templates:create": "scope.templatesCreate",
-} as const;
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -76,7 +70,8 @@ export default async function AuthorizePage({
   const { params, client } = result;
   const host = redirectHost(params.redirectUri);
   const requested = params.scope.split(" ");
-  const writeScopes = WRITE_SCOPES.filter((scope) => requested.includes(scope));
+  const catalogueLevels = CATALOGUE_LEVELS.filter((scope) => requested.includes(scope));
+  const optionalScopes = OPTIONAL_SCOPES.filter((scope) => requested.includes(scope));
 
   if (session.role !== "admin") {
     return (
@@ -111,24 +106,34 @@ export default async function AuthorizePage({
       <Text>{t("intro", { client: client.clientName })}</Text>
       <form method="post" action="/oauth/authorize/decision">
         <Stack gap="md">
-          <List size="sm" spacing={4}>
-            <ListItem>{t("permissionRead")}</ListItem>
-          </List>
-          {writeScopes.length > 0 && (
-            <Stack gap="xs">
-              <Text size="sm" c="dimmed">
-                {t("chooseWrite")}
-              </Text>
-              {writeScopes.map((scope) => (
-                <Checkbox
+          <Fieldset legend={t("catalogueAccess")}>
+            <Stack gap="sm">
+              {catalogueLevels.map((scope) => (
+                <Radio
                   key={scope}
-                  name="grant"
+                  name="catalogue"
                   value={scope}
-                  defaultChecked
-                  label={t(SCOPE_LABEL[scope])}
+                  defaultChecked={scope === "catalogue:read"}
+                  label={t(`permissions.${SCOPE_COPY[scope]}.label`)}
+                  description={t(`permissions.${SCOPE_COPY[scope]}.description`)}
                 />
               ))}
             </Stack>
+          </Fieldset>
+          {optionalScopes.length > 0 && (
+            <Fieldset legend={t("optionalAccess")}>
+              <Stack gap="sm">
+                {optionalScopes.map((scope) => (
+                  <Checkbox
+                    key={scope}
+                    name="grant"
+                    value={scope}
+                    label={t(`permissions.${SCOPE_COPY[scope]}.label`)}
+                    description={t(`permissions.${SCOPE_COPY[scope]}.description`)}
+                  />
+                ))}
+              </Stack>
+            </Fieldset>
           )}
           <Text size="sm" c="dimmed">
             {t("redirectNote", { host })}
@@ -136,18 +141,18 @@ export default async function AuthorizePage({
           <Text size="sm" c="dimmed">
             {t("revokeNote")}
           </Text>
-        <input type="hidden" name="response_type" value="code" />
-        <input type="hidden" name="client_id" value={params.clientId} />
-        <input type="hidden" name="redirect_uri" value={params.redirectUri} />
-        <input type="hidden" name="code_challenge" value={params.codeChallenge} />
-        <input type="hidden" name="code_challenge_method" value="S256" />
-        <input type="hidden" name="scope" value={params.scope} />
-        {params.state !== null && (
-          <input type="hidden" name="state" value={params.state} />
-        )}
-        {params.resource !== null && (
-          <input type="hidden" name="resource" value={params.resource} />
-        )}
+          <input type="hidden" name="response_type" value="code" />
+          <input type="hidden" name="client_id" value={params.clientId} />
+          <input type="hidden" name="redirect_uri" value={params.redirectUri} />
+          <input type="hidden" name="code_challenge" value={params.codeChallenge} />
+          <input type="hidden" name="code_challenge_method" value="S256" />
+          <input type="hidden" name="scope" value={params.scope} />
+          {params.state !== null && (
+            <input type="hidden" name="state" value={params.state} />
+          )}
+          {params.resource !== null && (
+            <input type="hidden" name="resource" value={params.resource} />
+          )}
           <Group justify="flex-end">
             <Button type="submit" name="decision" value="deny" variant="default">
               {t("deny")}

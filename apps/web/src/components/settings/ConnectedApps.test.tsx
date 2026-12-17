@@ -1,7 +1,7 @@
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { render, screen, waitFor } from "../../../test/render";
+import { render, screen, waitFor, within } from "../../../test/render";
 import { ConnectedApps } from "./ConnectedApps";
 
 vi.mock("@/app/actions/oauth", () => ({
@@ -40,9 +40,15 @@ describe("ConnectedApps", () => {
     render(<ConnectedApps apps={[claude, chatgpt]} />);
 
     const [full, narrow] = screen.getAllByLabelText("Access");
-    expect(full).toHaveTextContent(/View.*Run experiments.*Onboard methods/);
-    expect(narrow).toHaveTextContent(/View.*Onboard methods/);
-    expect(narrow).not.toHaveTextContent("Run experiments");
+    expect(within(full).getByText("Manage existing entries")).toBeVisible();
+    expect(within(full).getByText("View experiment records")).toBeVisible();
+    expect(within(full).getByText("Record measurements")).toBeVisible();
+    expect(within(full).getByText("Cancel tickets")).toBeVisible();
+    expect(within(full).getByText("Change public catalogue visibility")).toBeVisible();
+    expect(within(narrow).getByText("Manage existing entries")).toBeVisible();
+    expect(within(narrow).getByText("Change public catalogue visibility")).toBeVisible();
+    expect(within(narrow).queryByText("Record measurements")).not.toBeInTheDocument();
+    expect(within(narrow).queryByText("Cancel tickets")).not.toBeInTheDocument();
   });
 
   it("renders the empty state when there are no apps", () => {
@@ -79,21 +85,23 @@ describe("ConnectedApps", () => {
     );
   });
 
-  it("disconnects an app after confirm", async () => {
+  it("disconnects the selected grant when two grants share an app and host", async () => {
     const { revokeConnectedAppAction } = await import("@/app/actions/oauth");
     const user = userEvent.setup();
-    render(<ConnectedApps apps={[claude, chatgpt]} />);
+    const second = { ...claude, grantId: "grant-claude-second", scope: "catalogue:read templates:create" };
+    render(<ConnectedApps apps={[claude, second]} />);
 
-    await user.click(screen.getAllByRole("button", { name: "Disconnect" })[0]!);
-    expect(
-      screen.getByText(
-        "Disconnect Claude? It will no longer be able to act as you.",
-      ),
-    ).toBeVisible();
+    const firstRow = within(screen.getByRole("region", { name: "Connection ID grant-claude" }));
+    const secondRow = within(screen.getByRole("region", { name: "Connection ID grant-claude-second" }));
+    expect(secondRow.getByText("Create hidden entries")).toBeVisible();
+    expect(secondRow.queryByText("View experiment records")).not.toBeInTheDocument();
+    await user.click(secondRow.getByRole("button", { name: "Disconnect" }));
+    expect(secondRow.getByText("Disconnect Claude (grant-claude-second)?")).toBeVisible();
+    expect(firstRow.queryByRole("button", { name: "Yes" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Yes" }));
+    await user.click(secondRow.getByRole("button", { name: "Yes" }));
 
-    expect(revokeConnectedAppAction).toHaveBeenCalledWith("grant-claude");
+    expect(revokeConnectedAppAction).toHaveBeenCalledExactlyOnceWith("grant-claude-second");
   });
 
   it("does not disconnect when confirm is cancelled", async () => {
@@ -108,7 +116,7 @@ describe("ConnectedApps", () => {
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeVisible();
     expect(
       screen.queryByText(
-        "Disconnect Claude? It will no longer be able to act as you.",
+        "Disconnect Claude (grant-claude)?",
       ),
     ).not.toBeInTheDocument();
   });

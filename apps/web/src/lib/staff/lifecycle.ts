@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { DishRun, FormAnswers } from "@repo/forms";
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
@@ -15,6 +16,7 @@ import { logHandledError } from "@/lib/log/handled";
 import {
   closeTicket,
   finishExperiment,
+  getTicket,
   getTicketText,
   publishReport,
   type ReportHeader,
@@ -24,7 +26,8 @@ import {
   startExperiment,
 } from "@/lib/experiment-manager/client";
 import { collabRoomId, parseRoomId } from "@/lib/experiment-manager/mappers";
-import { ACCEPTED_PAIR_CALC } from "@/lib/forms/dishFormula";
+import { normalizeDishColumns } from "@/lib/forms/dishColumns";
+import { ACCEPTED_PAIR_CALC, finalCalcName } from "@/lib/forms/dishFormula";
 
 // The staff ticket lifecycle on experiment-manager, used by the /internal server
 // actions and the MCP tools. Callers must have checked the actor is staff.
@@ -115,18 +118,28 @@ export async function finishInputs(room: string): Promise<ActionResult<FinishInp
   try {
     await hydrate(room);
     await persistNow(room);
-    const ticket = parseExact(await getTicketText(ref.ticketId)) as {
-      experiments: { id: string; contextVersion: number; context: unknown }[];
+    const text = await getTicketText(ref.ticketId);
+    type CalculationTicket = {
+      experiments: {
+        id: string;
+        contextVersion: number;
+        context: { labForm?: { dishRun?: unknown }; values?: FormAnswers };
+      }[];
     };
+    const ticket = parseExact(text) as CalculationTicket;
     const exp = ticket.experiments.find((e) => e.id === ref.experimentId);
     if (!exp) return { success: false, error: t("finishFailed") };
+    const context = exp.context;
+    if (context.labForm?.dishRun) {
+      // Read counts as numbers while retaining the original answer literals.
+      const parsed = JSON.parse(text) as CalculationTicket;
+      const labForm = parsed.experiments.find((e) => e.id === ref.experimentId)?.context.labForm;
+      context.values = normalizeDishColumns(labForm, context.values ?? {});
+    }
     return {
       success: true,
       // parseExact wraps numbers (Number() cannot read them); stringify gives the text back.
-      data: {
-        experimentJson: JSON.stringify(exp.context),
-        version: Number(JSON.stringify(exp.contextVersion)),
-      },
+      data: { experimentJson: JSON.stringify(context), version: Number(JSON.stringify(exp.contextVersion)) },
     };
   } catch (error) {
     logHandledError(error, { action: "finishInputs", contextId: room });
@@ -149,41 +162,43 @@ export async function finish(
   const ref = parseRoomId(room);
   let calculations: Record<string, { result?: unknown }>;
   try {
-    calculations = parseExact(calculationsJson) as typeof calculations;
+    calculations = JSON.parse(calculationsJson) as typeof calculations;
   } catch {
     return { success: false, error: t("finishFailed") };
   }
   if (!ref || typeof calculations !== "object" || calculations === null) {
     return { success: false, error: t("finishFailed") };
   }
-  // A dish-run method generates an `accepted_pair` calculation: the two dishes
-  // that agreed within the acceptable error, or None when no pair did. Its
-  // presence is what marks the method as a dish run, so an ordinary one is
-  // unaffected. These are the same results the certificate prints, which makes
-  // this the authoritative gate — the UI's own check is only a courtesy.
-  const acceptedPair = calculations[ACCEPTED_PAIR_CALC];
-  if (acceptedPair && !Array.isArray(acceptedPair.result)) {
-    return { success: false, error: t("dishesDisagree") };
-  }
-  // A method saved broken has dish rules but no `accepted_pair`, so the check above
-  // would be skipped. Read the stored form: rules without the calculation cannot finish.
-  if (!acceptedPair) {
-    try {
-      const ticket = parseExact(await getTicketText(ref.ticketId)) as {
-        experiments: { id: string; context?: { labForm?: { dishRun?: { rules?: unknown[] } } } }[];
-      };
-      const exp = ticket.experiments.find((e) => e.id === ref.experimentId);
-      if ((exp?.context?.labForm?.dishRun?.rules?.length ?? 0) > 0) {
-        return { success: false, error: t("dishRunBroken") };
-      }
-    } catch (error) {
-      logHandledError(error, { action: "finish", contextId: room });
-      return { success: false, error: experimentManagerMessage(error, t("finishFailed")) };
-    }
-  }
+  try {
+    const ticket = await getTicket(actor, ref.ticketId);
+    const exp = ticket.experiments.find((entry) => entry.id === ref.experimentId);
+    if (!exp) return { success: false, error: t("finishFailed") };
 
+    // Read the required results from the frozen method. A skipped calculation
+    // can be absent from the browser payload altogether.
+    const labForm = exp.context.labForm as { dishRun?: Pick<DishRun, "rules" | "finals"> } | undefined;
+    const dishRun = labForm?.dishRun;
+    const finals = dishRun?.finals ?? [];
+    const hasPair = Object.hasOwn(calculations, ACCEPTED_PAIR_CALC);
+    if (!hasPair && ((dishRun?.rules?.length ?? 0) > 0 || finals.length > 0)) {
+      return { success: false, error: t("dishRunBroken") };
+    }
+    if (hasPair) {
+      const pair = calculations[ACCEPTED_PAIR_CALC]?.result;
+      if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isInteger)) {
+        return { success: false, error: t("dishesDisagree") };
+      }
+      if (finals.some((target) => !Number.isFinite(calculations[finalCalcName(target)]?.result))) {
+        return { success: false, error: t("dishResultMissing") };
+      }
+    }
+  } catch (error) {
+    logHandledError(error, { action: "finishExperiment", contextId: ref.ticketId });
+    return { success: false, error: experimentManagerMessage(error, t("finishFailed")) };
+  }
+  const exact = parseExact(calculationsJson) as typeof calculations;
   const results = Object.fromEntries(
-    Object.entries(calculations).map(([key, calc]) => [key, calc?.result ?? ""]),
+    Object.entries(exact).map(([key, calc]) => [key, calc?.result ?? ""]),
   );
   const result = await run("finishExperiment", ref.ticketId, "finishFailed", () =>
     finishExperiment(actor, ref.ticketId, ref.experimentId, { results, version }),

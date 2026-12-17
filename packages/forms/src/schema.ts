@@ -320,6 +320,8 @@ export const DishRun = z.object({
   rules: z.array(DishToleranceRule),
   calculations: z.array(DishCalculation).optional(),
   finals: z.array(z.string()).optional(),
+  rounding: z.enum(["half-even", "excel"]).optional(),
+  roundBeforeAveraging: z.boolean().optional(),
 });
 export type DishRun = z.infer<typeof DishRun>;
 

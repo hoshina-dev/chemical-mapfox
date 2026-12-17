@@ -71,7 +71,7 @@ const evaluate = vi.fn<(request: CalculationDryRunRequest) => Promise<Calculatio
 function engineReturns(
   result: unknown,
   status: "ok" | "error" | "skipped" = "ok",
-  extra: Record<string, number> = {},
+  extra: Record<string, unknown> = {},
 ) {
   const response: CalculationDryRunResponse = {
     // The dry run echoes the answers back, which is where a measurement's
@@ -126,19 +126,35 @@ describe("resolveDishRun", () => {
   // The reported number is the engine's own `final_*` calculation, so the panel
   // and the PDF certificate can never show different figures.
   it("reads the reported value from the engine's final_* calculation", async () => {
-    engineReturns([8.42, 8.55], "ok", { final_G: 8.49 });
+    engineReturns([8.42, 8.55], "ok", { accepted_pair: [0, 1], final_G: 8.49 });
     const state = await resolve(template({ finals: ["G"] }), { B: [1, 2] });
+    expect(state.phase).toBe("DONE");
     expect(state.reported).toEqual([
       { target: "G", label: "G", calculation: "final_G", value: 8.49 },
     ]);
   });
 
   it("reports null while the engine has no value for a final yet", async () => {
-    engineReturns([8.42, 8.9]);
+    engineReturns([8.42, 8.9], "ok", { accepted_pair: null, final_G: null });
     const state = await resolve(template({ finals: ["G"] }), { B: [1, 2] });
+    expect(state.phase).toBe("AWAITING_NEXT_DISH");
     expect(state.reported).toEqual([
       { target: "G", label: "G", calculation: "final_G", value: null },
     ]);
+  });
+
+  it("never marks an engine-accepted pair as done when a required final is missing", async () => {
+    engineReturns([8.42, 8.55], "ok", { accepted_pair: [0, 1], final_G: null });
+    const state = await resolve(template({ finals: ["G"] }), { B: [1, 2] });
+    expect(state.phase).toBe("CONFIG_ERROR");
+    expect(state.issues).toEqual([{ code: "finalMissing", target: "G" }]);
+  });
+
+  it("shows the engine's decision even when a legacy rule rounds differently", async () => {
+    engineReturns([8.25, 8.6], "ok", { accepted_pair: null, final_G: null });
+    const state = await resolve(template({ decimals: 1, finals: ["G"] }), { B: [1, 2] });
+    expect(state.phase).toBe("AWAITING_NEXT_DISH");
+    expect(state.acceptedPair).toBeNull();
   });
 
   it("asks for another dish when the measured pair disagrees", async () => {

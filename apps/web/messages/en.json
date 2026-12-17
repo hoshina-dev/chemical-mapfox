@@ -103,14 +103,9 @@
       "connectedAt": "Connected <date></date>",
       "lastUsedAt": "Last used <date></date>",
       "access": "Access",
-      "scopes": {
-        "read": "View",
-        "experimentsWrite": "Run experiments",
-        "templatesWrite": "Onboard methods",
-        "templatesCreate": "Create methods only"
-      },
+      "connectionId": "Connection ID {id}",
       "disconnect": "Disconnect",
-      "confirm": "Disconnect {client}? It will no longer be able to act as you.",
+      "confirm": "Disconnect {client} ({id})?",
       "loadErrorTitle": "Could not load connected apps",
       "loadErrorFallback": "Failed to load connected apps."
     },
@@ -269,12 +264,37 @@
       "unknownAppTitle": "This app isn't Claude or ChatGPT",
       "unknownAppBody": "Only continue if you trust {host}.",
       "intro": "{client} will be able to act as you in the lab workspace:",
-      "permissionRead": "View experiments, requesters, lab forms, reports, methods and help guides",
-      "chooseWrite": "Choose what else it may do. Untick anything you want to keep read-only.",
-      "scope": {
-        "experimentsWrite": "Run experiments (check in samples, start methods, record lab values and cancel tickets)",
-        "templatesWrite": "Manage methods: create or revise methods and change catalogue visibility",
-        "templatesCreate": "Create hidden samples and methods"
+      "catalogueAccess": "Catalogue access",
+      "optionalAccess": "Optional access",
+      "permissions": {
+        "catalogueRead": {
+          "label": "View catalogue",
+          "description": "View samples, method templates and help guides."
+        },
+        "templatesCreate": {
+          "label": "Create hidden entries",
+          "description": "View the catalogue and create hidden samples and methods."
+        },
+        "templatesManage": {
+          "label": "Manage existing entries",
+          "description": "Create hidden samples and methods, and revise existing method templates."
+        },
+        "experimentsRead": {
+          "label": "View experiment records",
+          "description": "View tickets, requester details, submitted intake, lab values, results, JSON exports and published reports."
+        },
+        "experimentsRecord": {
+          "label": "Record measurements",
+          "description": "Check in samples, start methods and save lab readings."
+        },
+        "experimentsCancel": {
+          "label": "Cancel tickets",
+          "description": "Cancel open tickets with a reason."
+        },
+        "catalogueVisibility": {
+          "label": "Change public catalogue visibility",
+          "description": "Show or hide samples and methods in the public catalogue."
+        }
       },
       "redirectNote": "After you allow access you'll be sent back to {host}.",
       "revokeNote": "You can disconnect it at any time in Settings → Connected apps.",
@@ -559,7 +579,8 @@
         "targetMissing": "“{target}” is compared against the acceptable error but is neither a measurement on each dish nor a calculation in this method.",
         "targetError": "“{target}” could not be calculated: {detail}",
         "targetNotList": "“{target}” produces a single value instead of one per dish.",
-        "targetLengthMismatch": "“{target}” produced {actual} values for {expected} dishes."
+        "targetLengthMismatch": "“{target}” produced {actual} values for {expected} dishes.",
+        "finalMissing": "The accepted dishes have no reportable value for “{target}”."
       },
       "check": "Compare the dishes",
       "checkHint": "Up to date with the measurements below.",
@@ -711,6 +732,7 @@
       "finishFailed": "Could not finish the experiment.",
       "dishesDisagree": "No two dishes agree within the acceptable error, so this experiment has no result to report. Measure another dish, or re-measure one that looks wrong.",
       "dishRunBroken": "This method has dish tolerance rules but no accepted-pair calculation, so dish agreement cannot be checked. Ask an administrator to re-save the method in the builder.",
+      "dishResultMissing": "The accepted dishes are missing a required report result.",
       "reopenFailed": "Could not reopen the experiment.",
       "closeFailed": "Could not change the ticket.",
       "publishFailed": "Could not publish the report.",
@@ -963,6 +985,29 @@
       "capturedClient": "Captured client values",
       "capturedLab": "Captured lab values"
     },
+    "worksheetVerification": {
+      "title": "Verify worksheet examples",
+      "description": "Compare worksheet readings, decisions and final results with the saved method. The calculations run in your browser.",
+      "examples": "{count, plural, one {# worksheet example} other {# worksheet examples}}",
+      "run": "Run verification",
+      "runAgain": "Run again",
+      "summary": "{passed} of {total} examples match the worksheet.",
+      "example": "Example",
+      "expected": "Expected",
+      "actual": "Actual",
+      "pending": "Waiting for verification",
+      "matches": "Matches",
+      "mismatch": "Mismatch",
+      "accept": "Accept",
+      "repeat": "Repeat",
+      "blank": "Blank",
+      "unavailable": "Unavailable",
+      "pairMismatch": "Accepted pair differs between lab ({lab}) and calculations ({engine}).",
+      "runFailed": "Could not run this example.",
+      "saveFailed": "Could not save the browser results. Run verification again to share the results with the assistant.",
+      "expired": "This verification has expired. Ask the assistant to prepare a new check.",
+      "stale": "The method has changed since this check was prepared. Ask the assistant to prepare a new check."
+    },
     "calculationTester": {
       "title": "Test calculations",
       "subtitle": "Captures what the forms above hold and runs your formulas on it through the real calculation engine (a question left empty uses its default). Nothing is saved.",
@@ -1035,6 +1080,12 @@
       "limitHint": "Differences up to this count as agreeing.",
       "decimals": "Decimal places",
       "decimalsHint": "Results are rounded to this before comparing.",
+      "rounding": {
+        "label": "Rounding method",
+        "halfAway": "Round ties away from zero (default)",
+        "halfEven": "Python round (ties to even)",
+        "excel": "Excel ROUND (ties away from zero)"
+      },
       "noTolerance": "Until you pick a result to compare, this method behaves like an ordinary one — nothing is compared and nothing is blocked.",
       "roundingWarningTitle": "Set the decimal places",
       "roundingWarning": "Without rounding, a difference the lab reads as exactly on the limit can still be rejected, because the stored numbers carry more decimals than the instrument showed. Set this to the precision your method states its acceptable error in.",
@@ -1061,6 +1112,8 @@
       },
       "finals": "Reported result",
       "finalsHint": "The values certified for this sample, each averaged over the pair of dishes that agreed.",
+      "roundBeforeAveraging": "Average the rounded readings",
+      "roundBeforeAveragingHint": "Use the comparison rule’s decimal places to round each reading before averaging.",
       "finalsLabel": "Average and report",
       "finalsPlaceholder": "Pick what to report",
       "finalsFromCalculations": "Calculations",
@@ -1600,10 +1653,10 @@
           },
           "consent": {
             "heading": "Review the consent screen",
-            "body": "After you choose Connect, sign in to Harper Analytics if asked. The consent screen names the app. It can always view experiments, methods and these guides. Untick Run experiments or Onboard methods to keep it from changing them.\n\nThe assistant acts as you. Every action is logged under your name. To change what an app may do later, disconnect it and connect again.",
+            "body": "Choose one catalogue level. View catalogue allows browsing samples, method templates and guides. Create hidden entries adds new hidden samples and methods. Manage existing entries also lets the assistant revise existing method templates.\n\nView experiment records includes requester details, submitted intake, results, JSON exports and published reports. Record measurements, Cancel tickets and Change public catalogue visibility are separate choices. For spreadsheet onboarding, choose Create hidden entries and leave the optional boxes clear. A method template defines a test. A client experiment request submits a sample and selects the tests to run.",
             "steps": [
               "Sign in to Harper Analytics if you are prompted.",
-              "Untick any access you don't want to give.",
+              "Choose a catalogue level and tick only the optional permissions you want to allow.",
               "Choose Allow access."
             ]
           },
@@ -1613,14 +1666,14 @@
           },
           "ask": {
             "heading": "What to ask",
-            "body": "Ask the assistant to list tickets awaiting check-in, start a method, record readings, or find a published report. Staff finish each method in the browser, where its calculations run. Publishing the first report in the browser closes the ticket.\n\nYou can share a spreadsheet with the sample, questions and formulas and ask the assistant to onboard or revise the method. Already requested experiments keep their saved forms and formulas. The assistant can show a method on the catalogue only once the report’s results table has a row for it, which you add on the report page. The assistant can also read these guides and explain how the lab workspace works.\n\nValues recorded while an experiment is in progress appear live in colleagues’ open lab forms. The assistant cannot change a field a colleague is editing. If any value is invalid, the whole save is refused.\n\nThe assistant asks for confirmation and a reason before cancelling a ticket."
+            "body": "With the appropriate access, ask the assistant to list tickets awaiting check-in, start a method, record readings, or find a published report. Staff finish each method in the browser, where its calculations run. Publishing the first report in the browser closes the ticket.\n\nYou can share a spreadsheet with the sample, questions and formulas and ask the assistant to onboard or revise the method. Already requested experiments keep their saved forms and formulas. To show a method on the catalogue, the assistant needs Change public catalogue visibility and the method needs a row in the report’s results table. Add the row on the report page.\n\nValues recorded while an experiment is in progress appear live in colleagues’ open lab forms. The assistant cannot change a field a colleague is editing. If any value is invalid, the whole save is refused.\n\nThe assistant asks for confirmation and a reason before cancelling a ticket."
           },
           "disconnect": {
             "heading": "Disconnect an app",
-            "body": "Disconnect any time in Settings → Connected apps. Sign out on all devices and changing your password also disconnects every connected app.",
+            "body": "Settings → Connected apps shows what each connection can do. The assistant can also tell you its current permissions and which actions are unavailable. To change them, use the connection ID to find the connection, disconnect it and connect again with the permissions you need. Signing out on all devices or changing your password also disconnects every app.",
             "steps": [
               "Open Settings → Connected apps.",
-              "Choose Disconnect next to the app.",
+              "Match the app and connection ID, then choose Disconnect.",
               "Confirm if asked."
             ]
           }

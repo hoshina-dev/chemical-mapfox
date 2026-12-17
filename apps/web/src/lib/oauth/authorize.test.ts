@@ -78,16 +78,16 @@ describe("validateAuthorizeRequest", () => {
         redirectUri,
         codeChallenge: challenge,
         state: null,
-        scope: "experiments:read experiments:write templates:write templates:create",
+        scope: "catalogue:read templates:create templates:manage experiments:read experiments:record experiments:cancel catalogue:visibility",
         resource: null,
       },
     });
   });
 
-  it("adds read to a narrower scope, with a matching resource and a state", async () => {
+  it("adds catalogue read to a narrower scope, with a matching resource and a state", async () => {
     const result = await validateAuthorizeRequest(
       validRaw({
-        scope: " templates:write ",
+        scope: " templates:create ",
         resource,
         state: "s1",
       }),
@@ -95,7 +95,7 @@ describe("validateAuthorizeRequest", () => {
     );
     expect(result).toMatchObject({
       ok: true,
-      params: { scope: "experiments:read templates:write", resource, state: "s1" },
+      params: { scope: "catalogue:read templates:create", resource, state: "s1" },
     });
   });
 
@@ -119,7 +119,7 @@ describe("validateAuthorizeRequest", () => {
         clientId,
         redirectUri,
         codeChallenge: challenge,
-        scope: "experiments:read",
+        scope: "catalogue:read experiments:read",
         resource,
         state: "keep",
       },
@@ -226,7 +226,7 @@ describe("validateAuthorizeRequest", () => {
   it("expands the legacy staff scope to every scope", async () => {
     expect(
       await validateAuthorizeRequest(validRaw({ scope: "staff" }), origin),
-    ).toMatchObject({ ok: true, params: { scope: "experiments:read experiments:write templates:write" } });
+    ).toMatchObject({ ok: true, params: { scope: "catalogue:read templates:create templates:manage experiments:read experiments:record experiments:cancel catalogue:visibility" } });
   });
 
   it("rejects an unknown scope", async () => {
@@ -239,7 +239,7 @@ describe("validateAuthorizeRequest", () => {
       kind: "redirect",
       url: errorUrl(
         "invalid_scope",
-        "Supported scopes: experiments:read, experiments:write, templates:write, templates:create.",
+        "Supported scopes: catalogue:read, templates:create, templates:manage, experiments:read, experiments:record, experiments:cancel, catalogue:visibility.",
         "st",
       ),
     });

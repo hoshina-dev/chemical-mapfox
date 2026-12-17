@@ -194,7 +194,7 @@ export function compileDishCalculations(
   }
   if (ruleSources.length > 0 && finals.length > 0) {
     generated[ACCEPTED_PAIR_CALC] = {
-      formula: generateAcceptedPairFormula(ruleSources, dishRun.maxDishes),
+      formula: generateAcceptedPairFormula(ruleSources, dishRun.maxDishes, dishRun.rounding),
     };
     for (const target of finals) {
       const series = resolveSeries(target);
@@ -204,7 +204,7 @@ export function compileDishCalculations(
       const decimals = dishRun.rules.find((rule) => rule.target === target)
         ?.decimals;
       generated[finalCalcName(target)] = {
-        formula: generateFinalFormula(series, decimals),
+        formula: generateFinalFormula(series, decimals, dishRun),
       };
     }
   }

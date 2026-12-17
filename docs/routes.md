@@ -163,6 +163,8 @@ the client nav (`components/experiment/ClientNav.tsx`). Data loaders are in
   - `onboarding/new/page.tsx` — create a new template; accepts `?sampleId=` to
     pre-select the sample and jump straight to the builder
   - `onboarding/[sampleId]/[templateId]/page.tsx` — template builder/editor
+  - `onboarding/[sampleId]/[templateId]/verify/[verificationId]/page.tsx` — run
+    worksheet examples prepared through MCP against the saved method revision
 - The builder's **Live preview** drawer renders both forms interactively and
   ends with a calculation tester that runs the draft's formulas against the
   captured answers (in the browser via Pyodide — see AGENTS.md "Calculation

@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/app/actions/onboarding";
 import { statusMeta } from "@/lib/experiment/tickets";
+import { worksheetCasesSchema } from "@/lib/forms/worksheetVerification";
 import { listExperimentsForStaff } from "@/lib/internal/experiments";
 import { experimentReportDownloadPath } from "@/lib/internal/routes";
 import { logger } from "@/lib/log/logger";
@@ -19,6 +20,7 @@ import {
   createSampleType,
   getSampleType,
   getTemplate,
+  getTemplateRevision,
   getTicket,
   listSampleTypes,
   listTemplates,
@@ -29,9 +31,10 @@ import { DEFAULT_REPORT_PDF } from "@/lib/report/reportTable";
 import { FORMULA_GUIDE } from "@/lib/staff/formulas";
 import { recordLabValues } from "@/lib/staff/labValues";
 import { checkIn, close, start } from "@/lib/staff/lifecycle";
-import { onboardTemplate, refreshOnboarding, setCatalogueVisibility } from "@/lib/staff/onboarding";
+import { onboardTemplate, refreshOnboarding, renameTemplateQuestion, setCatalogueVisibility } from "@/lib/staff/onboarding";
+import { prepareWorksheetVerification, readWorksheetVerification } from "@/lib/staff/worksheetVerification";
 
-import { listDocs, readDoc } from "./docs";
+import { describeConnection, listDocs, readDoc } from "./docs";
 import { experimentDataFilename, readExperimentData } from "./experiment-data";
 
 const STATUSES = ["REQUESTED", "RECEIVED", "IN_PROGRESS", "COMPLETED", "CLOSED", "CANCELLED"] as const;
@@ -42,9 +45,9 @@ experiment per requested method. Tickets move through REQUESTED (waiting for the
 sample) → RECEIVED (sample checked in) → IN_PROGRESS (methods started) →
 COMPLETED (every method finished) → CLOSED, or CANCELLED. Each experiment is
 PENDING → IN_PROGRESS → FINISHED.
-Use list_experiments and follow nextOffset until null to page through history.
-Use get_experiment for a ticket and one method's frozen form, values and results.
-Use export_experiment_data for a JSON file of one method or the whole ticket.
+With View experiment records, use list_experiments and follow nextOffset until
+null, including after an empty search page. Use get_experiment for a ticket and
+one method's frozen form, values and results, or export_experiment_data for JSON.
 Every write acts as the signed-in staff member. When cancel_ticket is available,
 confirm with the user before calling it and provide their reason.
 
@@ -69,17 +72,24 @@ translation or a generic near match. Clarify if multiple specimens still fit.
 Question ids are unique snake_case across both forms. For paired readings with
 a repeatability limit and a reported average, read staff/dish-runs. Author
 labForm.dishRun, and let onboard_template generate the accepted pair and report
-formulas. Read the saved method back using get_template. Formulas are checked
-without running them, and staff can test them in the builder's Live preview.
-To revise a method when your grant allows it, get_template, change it and send
-its templateId. Experiments already requested keep their own copy. publish stays false unless
+formulas. Read the saved method back using get_template. A successful save has
+passed static formula checks. Use prepare_worksheet_verification with the
+examples' inputs and expected readings, decision and finals. Give the staff
+member the returned link to run the check in their browser, then use
+get_worksheet_verification to read back the result. Only a verified status for
+the current revision means the worksheet cases matched in ChemFox.
+To rename a field, use rename_template_question with the question id and revision
+from get_template. For a full revision, resend the method with its templateId.
+Experiments already requested keep their own copy. publish stays false unless
 the user asks to show it on the catalogue; set_catalogue_visibility shows or
 hides it later. Experiment-manager refuses to show a method until the sample's
-report has a row for it in its results table (list_templates' inReport), set up
-on the site's report page. Every sample prints on a blank report PDF from report
-storage (list_samples' reportPdf, default.pdf unless changed on that page); new
-blank PDFs are added by the developers, not uploaded.
+report has a row for it in its results table, set up on the site's report page.
+list_templates shows inReport with visibility or experiment access. With View
+experiment records, list_samples also shows the blank report PDF configured for
+each sample (default.pdf unless changed on the report page).
 
+Onboarding saves a reusable method template. Clients submit experiment requests
+through the catalogue in the browser.
 The sample's client form is separate from each method's clientForm. Use
 list_samples with sampleId to read the current sample form. In the browser,
 Onboarding → sample → Edit client form edits questions asked once per request.
@@ -92,9 +102,6 @@ Read the relevant one before explaining a page or workflow to the user, and
 link them to it. The question-type reference (staff/question-types) has an
 example JSON for every form question type.
 
-Tools you don't see were not granted when the user connected. To change that,
-they disconnect the app in Settings → Connected apps and connect again.
-
 ${FORMULA_GUIDE}`;
 
 const contextIdShape = {
@@ -105,6 +112,9 @@ const experimentIdShape = {
 };
 const sampleIdShape = {
   sampleId: z.string().min(1).describe("Sample id from list_samples."),
+};
+const templateIdShape = {
+  templateId: z.string().min(1).describe("Template id from list_templates."),
 };
 
 function ok(data: unknown): CallToolResult {
@@ -122,10 +132,13 @@ function fromAction<T>(result: ActionResult<T>, describe: (data: T) => unknown):
 export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
   // Tools outside the grant are not registered, so the assistant never sees them.
   const scopes = grantedScopes(actor.scope);
-  const canManageTemplates = scopes.has("templates:write");
+  const canManageTemplates = scopes.has("templates:manage");
+  const canReadExperiments = scopes.has("experiments:read");
+  const canChangeVisibility = scopes.has("catalogue:visibility");
+  const connection = describeConnection(actor.grantId, scopes);
   const server = new McpServer(
     { name: "chemfox-lab", version: "1.0.0" },
-    { instructions: INSTRUCTIONS },
+    { instructions: `${connection}\n\n${INSTRUCTIONS}` },
   );
 
   // Every call is audited with the human it acts for and the app that made it.
@@ -154,101 +167,108 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
       return result;
     };
 
-  server.registerTool(
-    "list_experiments",
-    {
-      title: "List experiments",
-      description:
-        "List lab tickets, most recently updated first. Filter by status and/or a text query matched against the title, requester and ticket id. Use nextOffset for the next page, even when a search returns an empty page.",
-      inputSchema: {
-        status: z.enum(STATUSES).optional(),
-        query: z
-          .string()
-          .optional()
-          .describe(
-            "Case-insensitive substring of the ticket title, requester name/email or ticket id. Intake answers aren't searched.",
-          ),
-        limit: z.number().int().min(1).max(100).optional().describe("Default 25."),
-        offset: z.number().int().nonnegative().optional().describe("Pass nextOffset from the previous page with the same filters."),
+  if (canReadExperiments) {
+    server.registerTool(
+      "list_experiments",
+      {
+        title: "List experiments",
+        description:
+          "List lab tickets, most recently updated first. Filter by status and/or a text query matched against the title, requester and ticket id. Use nextOffset for the next page, even when a search returns an empty page.",
+        inputSchema: {
+          status: z.enum(STATUSES).optional(),
+          query: z
+            .string()
+            .optional()
+            .describe(
+              "Case-insensitive substring of the ticket title, requester name/email or ticket id. Intake answers aren't searched.",
+            ),
+          limit: z.number().int().min(1).max(100).optional().describe("Default 25."),
+          offset: z.number().int().nonnegative().optional().describe("Pass nextOffset from the previous page with the same filters."),
+        },
+        annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    audited("list_experiments", async ({ status, query, limit = 25, offset = 0 }) => {
-      const scanSize = 500;
-      const { tickets, enrichmentDegraded } = await listExperimentsForStaff({
-        status: status ? [status] : undefined, limit: scanSize, offset,
-      });
-      const needle = query?.trim().toLowerCase();
-      const rows = tickets
-        .map((ticket, index) => ({ ticket, index }))
-        .filter(({ ticket }) =>
-          !needle || [ticket.contextId, ticket.experimentTitle, ticket.requester?.name, ticket.requester?.email]
-            .some((value) => value?.toLowerCase().includes(needle)),
-        );
-      const extra = rows[limit];
-      const mayHaveMore = tickets.length === scanSize;
-      const total = !mayHaveMore && (offset === 0 || (!needle && tickets.length > 0))
-        ? offset + rows.length
-        : null;
-      return ok({
-        total,
-        nextOffset: extra ? offset + extra.index : mayHaveMore ? offset + tickets.length : null,
-        requesterInfoMissing: enrichmentDegraded || undefined,
-        experiments: rows.slice(0, limit).map(({ticket: t}) => ({
-          contextId: t.contextId,
-          title: t.experimentTitle,
-          status: t.status,
-          statusLabel: statusMeta(t.status).label,
-          requester: t.requester ? { name: t.requester.name, email: t.requester.email } : null,
-          createdAt: t.createdAt,
-          updatedAt: t.updatedAt,
-        })),
-      });
-    }),
-  );
+      audited("list_experiments", async ({ status, query, limit = 25, offset = 0 }) => {
+        const scanSize = 500;
+        const { tickets, enrichmentDegraded } = await listExperimentsForStaff({
+          status: status ? [status] : undefined, limit: scanSize, offset,
+        });
+        const needle = query?.trim().toLowerCase();
+        const rows = tickets
+          .map((ticket, index) => ({ ticket, index }))
+          .filter(({ ticket }) =>
+            !needle || [ticket.contextId, ticket.experimentTitle, ticket.requester?.name, ticket.requester?.email]
+              .some((value) => value?.toLowerCase().includes(needle)),
+          );
+        const extra = rows[limit];
+        const mayHaveMore = tickets.length === scanSize;
+        const total = !mayHaveMore && (offset === 0 || (!needle && tickets.length > 0))
+          ? offset + rows.length
+          : null;
+        return ok({
+          total,
+          nextOffset: extra ? offset + extra.index : mayHaveMore ? offset + tickets.length : null,
+          requesterInfoMissing: enrichmentDegraded || undefined,
+          experiments: rows.slice(0, limit).map(({ticket: t}) => ({
+            contextId: t.contextId,
+            title: t.experimentTitle,
+            status: t.status,
+            statusLabel: statusMeta(t.status).label,
+            requester: t.requester ? { name: t.requester.name, email: t.requester.email } : null,
+            createdAt: t.createdAt,
+            updatedAt: t.updatedAt,
+          })),
+        });
+      }),
+    );
 
-  server.registerTool(
-    "get_experiment",
-    {
-      title: "Get experiment",
-      description:
-        "One ticket: stage, requester, sample intake as submitted, default report and order numbers, and its methods. Includes the selected method's intake, lab form, current values, and calculations; defaults to the first unfinished method.",
-      inputSchema: { ...contextIdShape, experimentId: experimentIdShape.experimentId.optional() },
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    audited("get_experiment", async ({ contextId, experimentId }) => {
-      const result = await readExperimentData(contextId, experimentId);
-      return result.ok ? ok(result.data) : fail(result.error);
-    }),
-  );
+    server.registerTool(
+      "get_experiment",
+      {
+        title: "Get experiment",
+        description:
+          "One ticket: stage, requester, sample intake as submitted, default report and order numbers, and its methods. Includes the selected method's intake, lab form, current values, and calculations; defaults to the first unfinished method.",
+        inputSchema: { ...contextIdShape, experimentId: experimentIdShape.experimentId.optional() },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      audited("get_experiment", async ({ contextId, experimentId }) => {
+        const result = await readExperimentData(contextId, experimentId);
+        return result.ok ? ok(result.data) : fail(result.error);
+      }),
+    );
 
-  server.registerTool(
-    "export_experiment_data",
-    {
-      title: "Export experiment data",
-      description:
-        "Download a JSON file with the ticket, sample intake as submitted, default report and order numbers, method forms, live or saved lab values, and stored calculations. Omit experimentId to include every method. Embeds the file and returns its bearer-authenticated download URL.",
-      inputSchema: { ...contextIdShape, experimentId: experimentIdShape.experimentId.optional() },
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    audited("export_experiment_data", async ({ contextId, experimentId }) => {
-      const result = await readExperimentData(contextId, experimentId, true);
-      if (!result.ok) return fail(result.error);
+    server.registerTool(
+      "export_experiment_data",
+      {
+        title: "Export experiment data",
+        description:
+          "Download a JSON file with the ticket, sample intake as submitted, default report and order numbers, method forms, live or saved lab values, and stored calculations. Omit experimentId to include every method. Embeds the file and returns its bearer-authenticated download URL.",
+        inputSchema: { ...contextIdShape, experimentId: experimentIdShape.experimentId.optional() },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      audited("export_experiment_data", async ({ contextId, experimentId }) => {
+        const result = await readExperimentData(contextId, experimentId, true);
+        if (!result.ok) return fail(result.error);
 
-      const url = new URL(`/api/mcp/experiments/${encodeURIComponent(contextId)}/data`, origin);
-      if (experimentId) url.searchParams.set("experimentId", experimentId);
-      const uri = url.toString();
-      const filename = experimentDataFilename(contextId, experimentId);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ filename, mimeType: "application/json", url: uri }) },
-          { type: "resource", resource: { uri, mimeType: "application/json", text: JSON.stringify(result.data, null, 2) } },
-        ],
-      };
-    }),
-  );
+        const url = new URL(`/api/mcp/experiments/${encodeURIComponent(contextId)}/data`, origin);
+        if (experimentId) url.searchParams.set("experimentId", experimentId);
+        const uri = url.toString();
+        const filename = experimentDataFilename(contextId, experimentId);
+        return {
+          content: [
+            { type: "text", text: JSON.stringify({ filename, mimeType: "application/json", url: uri }) },
+            { type: "resource", resource: { uri, mimeType: "application/json", text: JSON.stringify(result.data, null, 2) } },
+          ],
+        };
+      }),
+    );
+  }
 
-  if (scopes.has("experiments:write")) {
+  const statusAfter = async (contextId: string) => ({
+    contextId,
+    status: (await getTicket(actor.userId, contextId)).status,
+  });
+
+  if (scopes.has("experiments:record")) {
     server.registerTool(
       "record_lab_values",
       {
@@ -273,12 +293,6 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
         }));
       }),
     );
-
-    // The ticket's status after a step, read back from experiment-manager.
-    const statusAfter = async (contextId: string) => ({
-      contextId,
-      status: (await getTicket(actor.userId, contextId)).status,
-    });
 
     server.registerTool(
       "check_in_sample",
@@ -307,7 +321,9 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
         return res.success ? ok(await statusAfter(contextId)) : fail(res.error);
       }),
     );
+  }
 
+  if (scopes.has("experiments:cancel")) {
     server.registerTool(
       "cancel_ticket",
       {
@@ -323,29 +339,31 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     );
   }
 
-  server.registerTool(
-    "get_report_download_url",
-    {
-      title: "Get report download link",
-      description:
-        "Link to the ticket's PDF report, once a staff member published it. It opens on the site, signed in as staff.",
-      inputSchema: contextIdShape,
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    audited("get_report_download_url", async ({ contextId }) => {
-      const ticket = await getTicket(actor.userId, contextId);
-      if (!ticket.reportPublishedAt) {
-        return fail("The report is not published yet. Once the methods are finished, a staff member opens Review report in the browser and publishes it there.");
-      }
-      return ok({ contextId, url: `${origin}${experimentReportDownloadPath(contextId)}` });
-    }),
-  );
+  if (canReadExperiments) {
+    server.registerTool(
+      "get_report_download_url",
+      {
+        title: "Get report download link",
+        description:
+          "Link to the ticket's PDF report, once a staff member published it. It opens on the site, signed in as staff.",
+        inputSchema: contextIdShape,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      audited("get_report_download_url", async ({ contextId }) => {
+        const ticket = await getTicket(actor.userId, contextId);
+        if (!ticket.reportPublishedAt) {
+          return fail("The report is not published yet. Once the methods are finished, a staff member opens Review report in the browser and publishes it there.");
+        }
+        return ok({ contextId, url: `${origin}${experimentReportDownloadPath(contextId)}` });
+      }),
+    );
+  }
 
   server.registerTool(
     "list_samples",
     {
       title: "List samples",
-      description: "Sample types in catalogue order. Pass sampleId to return only that sample, including its current client form (asked once per request).",
+      description: "Sample types in catalogue order. Pass sampleId to get one sample with its blank sample-wide questionnaire.",
       inputSchema: { sampleId: sampleIdShape.sampleId.optional() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -356,29 +374,31 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
           name: s.name,
           description: s.description,
           visible: s.isVisibleOnWeb,
-          reportPdf: s.reportForm?.pdf ?? DEFAULT_REPORT_PDF,
+          ...(canReadExperiments ? { reportPdf: s.reportForm?.pdf ?? DEFAULT_REPORT_PDF } : {}),
           ...(sampleId ? { clientForm: s.clientForm ?? null } : {}),
         })),
       ),
     ),
   );
 
+  const canReadReportSetup = canReadExperiments || canChangeVisibility;
   server.registerTool(
     "list_templates",
     {
       title: "List templates",
-      description:
-        "Methods already onboarded for one sample. inReport: the sample's report prints a row for it, so it can be shown on the catalogue. Pass templateId to onboard_template to revise one instead of creating another.",
+      description: "Methods already onboarded for one sample." +
+        (canReadReportSetup ? " inReport indicates a method has a report row and can be shown on the catalogue." : "") +
+        (canManageTemplates ? " Pass templateId to onboard_template to revise one." : ""),
       inputSchema: sampleIdShape,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     audited("list_templates", async ({ sampleId }) => {
       const [templates, sample] = await Promise.all([
         listTemplates(actor.userId, sampleId),
-        getSampleType(actor.userId, sampleId),
+        canReadReportSetup ? getSampleType(actor.userId, sampleId) : null,
       ]);
       const reported = new Set(
-        sample.reportForm?.sections.filter((s) => s.rows.length > 0).map((s) => s.template),
+        sample?.reportForm?.sections.filter((s) => s.rows.length > 0).map((s) => s.template),
       );
       return ok(
         templates.map((t) => ({
@@ -386,7 +406,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
           title: t.name,
           description: t.description,
           visible: t.isVisibleOnWeb,
-          inReport: reported.has(t.id),
+          ...(canReadReportSetup ? { inReport: reported.has(t.id) } : {}),
         })),
       );
     }),
@@ -397,7 +417,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
     {
       title: "Get template",
       description: "One method: its method-specific client form, lab form, and formulas. Use list_samples with sampleId for the separate sample-wide client form.",
-      inputSchema: { templateId: z.string().min(1).describe("Template id from list_templates.") },
+      inputSchema: templateIdShape,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     audited("get_template", async ({ templateId }) => {
@@ -406,6 +426,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
       return ok({
         templateId: raw.id,
         sampleId: raw.sampleTypeId,
+        revision: getTemplateRevision(raw),
         title: meta.title,
         description: meta.description ?? null,
         visible: raw.isVisibleOnWeb,
@@ -461,22 +482,74 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
           title: z.string().min(1),
           description: z.string().optional(),
           template: ExperimentTemplate,
-          ...(canManageTemplates
-            ? {
-              templateId: z.string().optional().describe("Set to revise this method. Omit to create one."),
-              publish: z.boolean().optional().describe(
-              "Default false. Also shows the sample and the method on the catalogue; a new method has no report row yet, so this is refused with a warning.",
-              ),
-            }
-            : { publish: z.literal(false).optional() }),
+          ...(canManageTemplates && {
+            templateId: z.string().optional().describe("Set to revise this method. Omit to create one."),
+          }),
+          publish: canManageTemplates && canChangeVisibility
+            ? z.boolean().optional().describe("Default false. Shows the sample and method on the public catalogue. A method needs a report row before it can be shown.")
+            : z.literal(false).optional(),
         }),
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       },
-      audited("onboard_template", async (args) => fromAction(await onboardTemplate(actor.userId, args), (data) => data)),
+      audited("onboard_template", async ({ templateId, ...args }) =>
+        fromAction(await onboardTemplate(actor.userId, {
+          ...args,
+          ...(typeof templateId === "string" && { templateId }),
+        }), (data) => data),
+      ),
+    );
+
+    server.registerTool(
+      "prepare_worksheet_verification",
+      {
+        title: "Prepare worksheet verification",
+        description: "Prepare example inputs and expected readings, acceptance decisions and final results for a saved dish method. Share the returned link with the signed-in staff member to run the examples in ChemFox's isolated browser engine. Then use get_worksheet_verification with the returned ID.",
+        inputSchema: { ...templateIdShape, cases: worksheetCasesSchema },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      },
+      audited("prepare_worksheet_verification", async ({ templateId, cases }) =>
+        fromAction(await prepareWorksheetVerification(actor.userId, templateId, cases), ({ path, ...data }) => ({
+          ...data,
+          url: `${origin}${path}`,
+        })),
+      ),
+    );
+
+    server.registerTool(
+      "get_worksheet_verification",
+      {
+        title: "Get worksheet verification",
+        description: "Read the browser verification status and expected versus actual readings, decisions and final results for the examples. Results refer to the exact saved template revision tested.",
+        inputSchema: { verificationId: z.uuid() },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      audited("get_worksheet_verification", async ({ verificationId }) =>
+        fromAction(await readWorksheetVerification(actor.userId, verificationId), (data) => data),
+      ),
     );
   }
 
   if (canManageTemplates) {
+    server.registerTool(
+      "rename_template_question",
+      {
+        title: "Rename a template question",
+        description: "Change only the label of one client or lab question, including a repeatable group's question. Use the template ID and revision returned by get_template. If the method changed, read it again before retrying.",
+        inputSchema: {
+          ...templateIdShape,
+          questionId: z.string().min(1),
+          revision: z.string().min(1),
+          label: z.string().trim().min(1),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      },
+      audited("rename_template_question", async (args) =>
+        fromAction(await renameTemplateQuestion(actor.userId, args), (data) => data),
+      ),
+    );
+  }
+
+  if (canChangeVisibility) {
     server.registerTool(
       "set_catalogue_visibility",
       {
@@ -523,7 +596,7 @@ export function createStaffMcpServer(actor: McpActor, origin = ""): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     audited("read_doc", async ({ id }) => {
-      const doc = readDoc(id, origin);
+      const doc = readDoc(id, origin, connection);
       return doc ? { content: [{ type: "text", text: doc }] } : fail(`No doc ${id}. Use list_docs.`);
     }),
   );

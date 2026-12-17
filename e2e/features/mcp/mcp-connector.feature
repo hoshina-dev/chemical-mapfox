@@ -28,7 +28,12 @@ Feature: MCP connector for lab staff
     Then I should be on the login page
     When I sign in on this page with email "admin@example.com" and password "password123"
     Then I should be on the OAuth consent page
-    When I allow OAuth access
+    When I choose "Manage existing entries" on the OAuth consent page
+    And I tick "View experiment records" on the OAuth consent page
+    And I tick "Record measurements" on the OAuth consent page
+    And I tick "Cancel tickets" on the OAuth consent page
+    And I tick "Change public catalogue visibility" on the OAuth consent page
+    And I allow OAuth access
     And I exchange the authorization code for tokens
     Then the token response includes an access token and a refresh token
     When I send MCP "initialize"
@@ -46,20 +51,63 @@ Feature: MCP connector for lab staff
     Then the MCP tool reports ticket "ctx-mcp-coal" in the "CANCELLED" stage
     And ticket "ctx-mcp-coal" should be in the "CANCELLED" stage
 
-  Scenario: Unticking a permission on consent hides those tools
+  Scenario: The default connection can view the catalogue only
     Given I register an MCP client named "Claude" with redirect URI "https://claude.ai/api/mcp/auth_callback"
     And I am signed in as "admin@example.com" with password "password123"
     When I open the OAuth authorize page for "Claude"
-    And I untick "Run experiments" on the OAuth consent page
     And I allow OAuth access
     And I exchange the authorization code for tokens
-    Then the token response grants scope "experiments:read templates:write"
-    When I send MCP "initialize"
-    And I send MCP "tools/list"
-    Then the tool list does not include "check_in_sample"
-    And the tool list does not include "cancel_ticket"
-    And the tool list includes "onboard_template"
+    Then the token response grants scope "catalogue:read"
+    When I send MCP "tools/list"
+    Then the tool list includes "list_samples"
     And the tool list includes "read_doc"
+    And the tool list does not include "onboard_template"
+    And the tool list does not include "list_experiments"
+
+  Scenario: Hidden catalogue onboarding can be approved on its own
+    Given I register an MCP client named "Claude" with redirect URI "https://claude.ai/api/mcp/auth_callback"
+    And I am signed in as "admin@example.com" with password "password123"
+    When I open the OAuth authorize page for "Claude"
+    And I choose "Create hidden entries" on the OAuth consent page
+    And I allow OAuth access
+    And I exchange the authorization code for tokens
+    Then the token response grants scope "catalogue:read templates:create"
+    When I send MCP "tools/list"
+    Then the tool list includes "onboard_template"
+    And the tool list includes "read_doc"
+    And the tool list does not include "rename_template_question"
+    And the tool list does not include "set_catalogue_visibility"
+    And the tool list does not include "get_experiment"
+    And the tool list does not include "export_experiment_data"
+    And the tool list does not include "get_report_download_url"
+    And the tool list does not include "record_lab_values"
+    And the tool list does not include "cancel_ticket"
+
+  Scenario: Disconnect one of two grants for the same app and host
+    Given I register an MCP client named "Claude revocation test" with redirect URI "https://claude.ai/api/mcp/auth_callback"
+    And I am signed in as "admin@example.com" with password "password123"
+    And I complete the MCP OAuth consent
+    And I remember that MCP connection
+    When I open the OAuth authorize page for "Claude revocation test"
+    And I choose "Create hidden entries" on the OAuth consent page
+    And I allow OAuth access
+    And I exchange the authorization code for tokens
+    And I visit "/settings"
+    Then I see two "Claude revocation test" connections with distinct connection IDs
+    When I disconnect the "Create hidden entries" grant for "Claude revocation test"
+    Then only the original MCP connection can access the server
+
+  Scenario: Staff verify a saved worksheet method in the browser
+    Given I register an MCP client named "Claude" with redirect URI "https://claude.ai/api/mcp/auth_callback"
+    And I am signed in as "admin@example.com" with password "password123"
+    When I open the OAuth authorize page for "Claude"
+    And I choose "Manage existing entries" on the OAuth consent page
+    And I allow OAuth access
+    And I exchange the authorization code for tokens
+    And I onboard a moisture worksheet method, rename its equipment field, and prepare verification through MCP
+    Then MCP shows the worksheet verification as pending
+    When I run worksheet verification in the browser
+    Then MCP shows seven matching worksheet examples with the expected report values
 
   Scenario: A client cannot approve the MCP connector
     Given I register an MCP client named "Claude" with redirect URI "https://claude.ai/api/mcp/auth_callback"

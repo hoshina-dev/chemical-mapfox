@@ -27,8 +27,13 @@ vi.mock("@/lib/staff/lifecycle", () => ({
 }));
 vi.mock("@/lib/staff/onboarding", () => ({
   onboardTemplate: vi.fn(),
+  renameTemplateQuestion: vi.fn(),
   setCatalogueVisibility: vi.fn(),
   refreshOnboarding: vi.fn(),
+}));
+vi.mock("@/lib/staff/worksheetVerification", () => ({
+  prepareWorksheetVerification: vi.fn(),
+  readWorksheetVerification: vi.fn(),
 }));
 vi.mock("@/lib/log/logger", () => ({
   logger: {
@@ -65,8 +70,10 @@ import { recordLabValues } from "@/lib/staff/labValues";
 import { checkIn, close, start } from "@/lib/staff/lifecycle";
 import {
   onboardTemplate,
+  renameTemplateQuestion,
   setCatalogueVisibility,
 } from "@/lib/staff/onboarding";
+import { prepareWorksheetVerification, readWorksheetVerification } from "@/lib/staff/worksheetVerification";
 
 import { createStaffMcpServer } from "./server";
 
@@ -81,27 +88,18 @@ const actor: McpActor = {
   resource: null,
 };
 
-const READ_TOOLS = [
-  "list_experiments",
-  "get_experiment",
-  "export_experiment_data",
-  "get_report_download_url",
-  "list_samples",
-  "list_templates",
-  "get_template",
-  "list_docs",
-  "read_doc",
+const CATALOGUE_TOOLS = ["list_samples", "list_templates", "get_template", "list_docs", "read_doc"];
+const EXPERIMENT_READ_TOOLS = ["list_experiments", "get_experiment", "export_experiment_data", "get_report_download_url"];
+const EXPERIMENT_RECORD_TOOLS = ["record_lab_values", "check_in_sample", "start_experiment"];
+const CREATE_TOOLS = [
+  "create_sample", "onboard_template", "prepare_worksheet_verification", "get_worksheet_verification",
 ];
-const EXPERIMENT_WRITE_TOOLS = [
-  "record_lab_values",
-  "check_in_sample",
-  "start_experiment",
-  "cancel_ticket",
-];
-const TEMPLATE_WRITE_TOOLS = [
-  "create_sample",
-  "onboard_template",
-  "set_catalogue_visibility",
+const MANAGE_TOOLS = [...CREATE_TOOLS, "rename_template_question"];
+const PERMISSION_TOOLS = [
+  { scope: "experiments:read", tools: EXPERIMENT_READ_TOOLS },
+  { scope: "experiments:record", tools: EXPERIMENT_RECORD_TOOLS },
+  { scope: "experiments:cancel", tools: ["cancel_ticket"] },
+  { scope: "catalogue:visibility", tools: ["set_catalogue_visibility"] },
 ];
 
 function ticket(
@@ -286,30 +284,47 @@ afterEach(async () => {
 });
 
 describe("createStaffMcpServer", () => {
-  it("registers write tools only for the granted scopes", async () => {
-    const names = async (scope: string) => {
-      const connected = await connect({ ...actor, scope });
-      const listed = await connected.client.listTools();
-      await connected.close();
-      return listed.tools.map((t) => t.name).sort();
-    };
-    expect(await names("experiments:read")).toEqual([...READ_TOOLS].sort());
-    expect(await names("experiments:read experiments:write")).toEqual(
-      [...READ_TOOLS, ...EXPERIMENT_WRITE_TOOLS].sort(),
-    );
-    expect(await names("experiments:read templates:write")).toEqual(
-      [...READ_TOOLS, ...TEMPLATE_WRITE_TOOLS].sort(),
-    );
-    expect(await names("templates:create")).toEqual(
-      [...READ_TOOLS, "create_sample", "onboard_template"].sort(),
-    );
-    expect(await names("staff")).toEqual(
-      [
-        ...READ_TOOLS,
-        ...EXPERIMENT_WRITE_TOOLS,
-        ...TEMPLATE_WRITE_TOOLS,
-      ].sort(),
-    );
+  async function expectTools(scope: string, tools: string[]) {
+    const connection = await connect({ ...actor, scope });
+    try {
+      const listed = await connection.client.listTools();
+      expect(listed.tools.map((tool) => tool.name).sort(), scope).toEqual(tools.sort());
+    } finally {
+      await connection.close();
+    }
+  }
+
+  it.each([
+    { level: "catalogue:read", catalogue: [] },
+    { level: "catalogue:read templates:create", catalogue: CREATE_TOOLS },
+    { level: "catalogue:read templates:manage", catalogue: MANAGE_TOOLS },
+  ])("registers independent permissions with $level", async ({ level, catalogue }) => {
+    for (let mask = 0; mask < 2 ** PERMISSION_TOOLS.length; mask++) {
+      const selected = PERMISSION_TOOLS.filter((_, index) => mask & (1 << index));
+      const scope = [level, ...selected.map(({ scope }) => scope)].join(" ");
+      await expectTools(scope, [...CATALOGUE_TOOLS, ...catalogue, ...selected.flatMap(({ tools }) => tools)]);
+    }
+  });
+
+  it("keeps tool access for older grants", async () => {
+    const full = [...CATALOGUE_TOOLS, ...MANAGE_TOOLS, ...PERMISSION_TOOLS.flatMap(({ tools }) => tools)];
+    await expectTools("staff", full);
+    await expectTools("experiments:read experiments:write templates:write", full);
+    await expectTools("experiments:read templates:create", [...CATALOGUE_TOOLS, ...CREATE_TOOLS, ...EXPERIMENT_READ_TOOLS]);
+  });
+
+  it("describes a catalogue-only grant in initialize and the assistant guide", async () => {
+    const connection = await connect({ ...actor, scope: "catalogue:read templates:create" });
+    try {
+      const instructions = connection.client.getInstructions();
+      expect(instructions).toContain("Connection ID grant-1");
+      expect(instructions).toContain("Current permissions\n- Create hidden entries");
+      expect(instructions).toContain("Unavailable permissions\n- Manage existing entries\n- View experiment records");
+      const response = await connection.client.callTool({ name: "read_doc", arguments: { id: "staff/ai-assistants" } }) as ToolResult;
+      expect(textOf(response)).toContain("Current permissions\n- Create hidden entries");
+    } finally {
+      await connection.close();
+    }
   });
 
   it("offers no tool that runs calculations or publishes the report", async () => {
@@ -843,6 +858,33 @@ describe("template tools", () => {
     expect(listSampleTypes).not.toHaveBeenCalled();
   });
 
+  it("keeps catalogue questionnaires available without exposing report configuration", async () => {
+    vi.mocked(listTemplates).mockResolvedValue([
+      { id: "t1", name: "pH", isVisibleOnWeb: false } as StoredTemplate,
+    ]);
+    vi.mocked(getSampleType).mockResolvedValue({
+      id: "s1", name: "Water", reportForm: { pdf: "reference.pdf" },
+      clientForm: { name: "Sample", questions: [] },
+    } as SampleType);
+
+    const connection = await connect({ ...actor, scope: "catalogue:read templates:create" });
+    try {
+      const tools = (name: string) => connection.client.callTool({
+        name, arguments: { sampleId: "s1" },
+      }) as Promise<ToolResult>;
+      const [sample] = parseOk(await tools("list_samples")) as unknown as Record<string, unknown>[];
+      expect(sample.clientForm).toEqual({ name: "Sample", questions: [] });
+      expect(sample).not.toHaveProperty("reportPdf");
+
+      vi.mocked(getSampleType).mockClear();
+      const [method] = parseOk(await tools("list_templates")) as unknown as Record<string, unknown>[];
+      expect(method).not.toHaveProperty("inReport");
+      expect(getSampleType).not.toHaveBeenCalled();
+    } finally {
+      await connection.close();
+    }
+  });
+
   it("marks no method inReport while the sample has no report form", async () => {
     vi.mocked(listTemplates).mockResolvedValue([
       { id: "t1", name: "pH", description: null, isVisibleOnWeb: false } as StoredTemplate,
@@ -884,13 +926,17 @@ describe("template tools", () => {
     });
   });
 
-  it("onboards and toggles visibility as the staff member", async () => {
+  it("revises a method and toggles visibility as the staff member", async () => {
     vi.mocked(onboardTemplate).mockResolvedValue({
       success: true,
       data: {
         sampleId: "s1",
         sampleName: "Water",
         createdSample: true,
+        revision: "revision-1",
+        saved: true,
+        validation: "static",
+        worksheetVerification: "not-run",
         templateId: "t9",
         published: false,
       },
@@ -908,6 +954,7 @@ describe("template tools", () => {
     const onboarded = parseOk(
       await call("onboard_template", {
         sampleName: "Water",
+        templateId: "t9",
         title: "pH",
         template,
       }),
@@ -915,7 +962,7 @@ describe("template tools", () => {
     expect(onboarded.templateId).toBe("t9");
     expect(onboardTemplate).toHaveBeenCalledWith(
       "staff-ada",
-      expect.objectContaining({ sampleName: "Water", title: "pH" }),
+      expect.objectContaining({ sampleName: "Water", title: "pH", templateId: "t9" }),
     );
 
     await call("set_catalogue_visibility", {
@@ -931,12 +978,50 @@ describe("template tools", () => {
     );
   });
 
+  it("passes a minimal field rename and revision to the staff write path", async () => {
+    const rename = { templateId: "t1", questionId: "equipment", revision: "r1", label: "Instrument ID (QA)" };
+    const renamed = { ...rename, visible: false, revision: "r2" };
+    vi.mocked(renameTemplateQuestion).mockResolvedValue({ success: true, data: renamed });
+
+    expect(parseOk(await call("rename_template_question", rename))).toEqual(renamed);
+    expect(renameTemplateQuestion).toHaveBeenCalledWith(actor.userId, rename);
+  });
+
+  it("returns an absolute browser link and can read the worksheet status", async () => {
+    const verificationId = "c522f74f-1d7a-4a98-bdd7-1d816d4e6998";
+    const pending = { verificationId, templateId: "t1", revision: "r1", status: "pending" } as const;
+    const path = `/internal/experiment/onboarding/s1/t1/verify/${verificationId}`;
+    vi.mocked(prepareWorksheetVerification).mockResolvedValue({ success: true, data: { ...pending, path } });
+    vi.mocked(readWorksheetVerification).mockResolvedValue({ success: true, data: pending });
+    const cases = [{
+      name: "QA-01",
+      values: { weights: [8.5, 8.3] },
+      expected: { readings: { moisture: [8.5, 8.3] }, decision: "accept", finals: { final_moisture: 8.4 } },
+    }];
+
+    const prepared = parseOk(await call("prepare_worksheet_verification", { templateId: "t1", cases }));
+    expect(prepared).toEqual({ ...pending, url: `https://lab.test${path}` });
+    expect(prepareWorksheetVerification).toHaveBeenCalledWith(actor.userId, "t1", cases);
+    expect(parseOk(await call("get_worksheet_verification", { verificationId }))).toEqual(pending);
+    expect(readWorksheetVerification).toHaveBeenCalledWith(actor.userId, verificationId);
+  });
+
   it("allows creation but rejects revision and publishing with a create-only grant", async () => {
     vi.mocked(onboardTemplate).mockResolvedValue({
       success: true,
-      data: { sampleId: "s1", sampleName: "Water", createdSample: false, templateId: "new", published: false },
+      data: {
+        sampleId: "s1",
+        sampleName: "Water",
+        createdSample: false,
+        templateId: "new",
+        published: false,
+        revision: "revision-1",
+        saved: true,
+        validation: "static",
+        worksheetVerification: "not-run",
+      },
     });
-    const connection = await connect({ ...actor, scope: "experiments:read templates:create" });
+    const connection = await connect({ ...actor, scope: "catalogue:read templates:create" });
     const args = {
       sampleId: "s1",
       title: "pH",

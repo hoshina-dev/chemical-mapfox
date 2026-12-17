@@ -11,22 +11,37 @@ Only mapfox **admins** (app role `technician`) can connect. Clients see a
 
 ## Scopes
 
-Defined in `lib/oauth/scopes.ts`. Read access is always granted; the consent
-screen shows a ticked checkbox for each requested write scope, and staff can
-untick it. Tools outside the grant are not registered, so the assistant never
-sees them. To change a grant, disconnect and connect again.
+Defined in `lib/oauth/scopes.ts`. A new connection starts on **View catalogue**
+with every optional permission unchecked. When the client omits a scope, the
+consent screen offers every choice. The assistant sees tools supported by its
+effective grant and can read its permission summary in `staff/ai-assistants`.
+**Settings → Connected apps** shows that grant alongside its connection ID.
 
-| Scope | Tools |
-|---|---|
-| `experiments:read` | every read-only tool, including the docs tools |
-| `experiments:write` | `check_in_sample`, `start_experiment`, `record_lab_values`, `cancel_ticket` |
-| `templates:create` | `create_sample`, `onboard_template` for new hidden entries |
-| `templates:write` | `create_sample`, `onboard_template`, `set_catalogue_visibility` |
+| Permission | Scope | Access |
+|---|---|---|
+| View catalogue | `catalogue:read` | Samples, method templates and help guides |
+| Create hidden entries | `templates:create` | View the catalogue and add hidden samples and methods |
+| Manage existing entries | `templates:manage` | Create hidden samples and methods and revise existing method templates |
+| View experiment records | `experiments:read` | History, requester details, submitted intake, lab values, results, JSON exports and published reports |
+| Record measurements | `experiments:record` | Check in samples, start methods and save lab values |
+| Cancel tickets | `experiments:cancel` | Cancel an open ticket with a reason |
+| Change public catalogue visibility | `catalogue:visibility` | Show or hide samples and methods on the public catalogue |
 
-A request with no scope offers every permission on consent. For an onboarding
-agent that can read context but cannot edit existing data, approve
-`templates:create` and leave both write scopes unchecked. Existing `staff`
-grants keep full access.
+The first three rows are catalogue levels. Choose **Create hidden entries**
+alone for spreadsheet onboarding. Method onboarding creates a reusable
+template. Clients submit experiment requests through the catalogue in the browser.
+**Record measurements** and **Cancel tickets** can use known ticket IDs. Add
+**View experiment records** if the assistant also needs to find tickets or read
+their details. The catalogue tools expose blank questionnaires. With experiment
+read access, they also show the configured blank report PDF and whether a
+method has a report row. Public catalogue visibility access shows only whether
+a method has a report row, since that determines whether it can be shown.
+
+Existing `staff` grants retain full access. In older grants,
+`experiments:write` maps to experiment viewing, recording and cancellation.
+`templates:write` maps to experiment viewing, managing entries and changing
+public visibility. Existing explicit experiment-read and hidden-creation
+permissions are retained. Disconnect and reconnect to choose narrower access.
 
 ## Endpoints
 
@@ -98,6 +113,8 @@ ticket requires confirmation and a reason.
 | `record_lab_values` | lab-form values of a started method, validated, all-or-nothing, live in the editor |
 | `cancel_ticket` | cancel an open ticket with a reason |
 | `create_sample` / `onboard_template` | create or revise a method; structured dish runs generate their comparison and reported formulas before validation |
+| `rename_template_question` | change one question label by template ID, question ID and the revision from `get_template`; a stale revision requires reading the method again |
+| `prepare_worksheet_verification` / `get_worksheet_verification` | prepare inputs and expected worksheet results, then read the browser's comparison for that saved revision |
 | `set_catalogue_visibility` | show or hide a sample or method; experiment-manager refuses a method without a report row |
 | `list_docs` / `read_doc` | the site's staff and client guides, plus a question-type reference |
 
@@ -107,8 +124,21 @@ with a link to each page. A new guide in `lib/docs/nav.ts` shows up there
 without changes. For methods with repeated measurements, `staff/dish-runs`
 shows the accepted JSON for a dish group, tolerance rules, and report targets.
 The saved template exposes generated `accepted_pair` and `final_<target>`
-calculations through `get_template`. Use the builder's Live preview to run
-them with worksheet values.
+calculations through `get_template`. The save response reports `saved: true`,
+`validation: "static"` and `worksheetVerification: "not-run"`. For an Excel
+worksheet that rounds the readings before averaging, configure
+`rounding: "excel"` and `roundBeforeAveraging: true` in `labForm.dishRun`.
+Set `decimals` on the tolerance rule for each reported target. Use the generated
+final as the report result.
+
+Use `prepare_worksheet_verification` with one or more named examples, their
+form values, the expected readings by rule target, `accept` or `repeat`, and
+the expected results by `final_<target>` name. Use `null` for finals in repeat
+cases. The signed-in staff member who created the check can open its link and
+run it in the isolated browser engine within one hour. The status tool reports
+the expected and actual values, including the lab and engine's accepted pair.
+It returns `verified` when every example matches the saved revision, `mismatch`
+when a comparison fails, and `stale` after the method changes.
 
 To read the full history, pass each `nextOffset` back as `offset` with the same
 filters until it is null. A text search can return an empty page with a

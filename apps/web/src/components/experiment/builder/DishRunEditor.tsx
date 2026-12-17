@@ -454,6 +454,19 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
             <Text size="xs" c="dimmed">
               {t("toleranceHint")}
             </Text>
+            <Select
+              label={t("rounding.label")}
+              data={[
+                { value: "half-away", label: t("rounding.halfAway") },
+                { value: "half-even", label: t("rounding.halfEven") },
+                { value: "excel", label: t("rounding.excel") },
+              ]}
+              allowDeselect={false}
+              value={dishRun.rounding ?? "half-away"}
+              onChange={(value) =>
+                setDishRun({ rounding: value === "excel" || value === "half-even" ? value : undefined })
+              }
+            />
             {rules.map((entry, index) => (
               <Group key={index} gap="xs" wrap="nowrap" align="flex-end">
                 <Select
@@ -558,6 +571,12 @@ export function DishRunEditor({ form }: DishRunEditorProps) {
               error={missingTargetError(dishRun.finals ?? [])}
               onChange={(value) => setDishRun({ finals: value })}
               clearable
+            />
+            <Switch
+              label={t("roundBeforeAveraging")}
+              description={t("roundBeforeAveragingHint")}
+              checked={dishRun.roundBeforeAveraging ?? false}
+              onChange={(event) => setDishRun({ roundBeforeAveraging: event.currentTarget.checked })}
             />
             {(dishRun.finals ?? []).length === 0 ? (
               <Alert color="yellow" variant="light" title={t("noFinalsTitle")}>

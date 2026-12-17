@@ -1,3 +1,5 @@
+import type { DishRun } from "@repo/forms/schema";
+
 /**
  * Turns a plain arithmetic expression into the per-dish Python a dish run needs.
  */
@@ -142,10 +144,8 @@ export interface PairRuleSource {
 }
 
 /**
- * The one rounding rule of a dish run: half away from zero (2.5 -> 3, -2.5 -> -3,
- * 0.125 -> 0.13). The small epsilon makes 1.005 -> 1.01 despite binary floats.
- * The panel (JS) and the generated Python use these same float operations, so
- * they cannot disagree. Python's own `round` is half-to-even and is not used.
+ * Default dish rounding. The epsilon guards decimal midpoints such as 1.005
+ * against binary floating-point error in both JS and generated Python.
  */
 export function roundHalfAway(value: number, decimals?: number): number {
   if (decimals === undefined) return value;
@@ -153,8 +153,14 @@ export function roundHalfAway(value: number, decimals?: number): number {
   return (Math.sign(value) * Math.floor(Math.abs(value) * factor + 0.5 + 1e-9)) / factor;
 }
 
-function rounded(expression: string, decimals?: number): string {
+function rounded(
+  expression: string,
+  decimals?: number,
+  rounding?: DishRun["rounding"],
+): string {
   if (decimals === undefined) return expression;
+  if (rounding === "excel") return `excel_round(${expression}, ${decimals})`;
+  if (rounding === "half-even") return `round(${expression}, ${decimals})`;
   const factor = `10**${decimals}`;
   return `math.copysign(math.floor(abs(${expression}) * ${factor} + 0.5 + 1e-9) / ${factor}, ${expression})`;
 }
@@ -164,7 +170,7 @@ const GENERATED_LOCALS = ["pairs", "ok", "p"];
 
 /** Names the calculation engine provides to every formula. */
 const ENGINE_NAMES = [
-  "round", "abs", "min", "max", "sum", "len", "zip", "mean", "median", "stdev",
+  "round", "excel_round", "abs", "min", "max", "sum", "len", "zip", "mean", "median", "stdev",
   "math", "values", "result",
 ];
 
@@ -183,6 +189,37 @@ export function isReservedDishName(name: string): boolean {
   return RESERVED_DISH_NAMES.has(name);
 }
 
+function pairCandidates(maxDishes: number): string {
+  const pairs: string[] = [];
+  for (let b = 1; b < maxDishes; b += 1) {
+    for (let a = 0; a < b; a += 1) pairs.push(`(${a}, ${b})`);
+  }
+  return `pairs = [${pairs.join(", ")}]`;
+}
+
+function comparisonSource(rule: PairRuleSource, rounding?: DishRun["rounding"]) {
+  const rawA = `${rule.series}[p[0]]`;
+  const rawB = `${rule.series}[p[1]]`;
+  const valueA = rounded(rawA, rule.decimals, rounding);
+  const valueB = rounded(rawB, rule.decimals, rounding);
+  return {
+    valueA,
+    valueB,
+    difference: rounded(`abs(${valueA} - ${valueB})`, rule.decimals, rounding),
+    measured: `p[1] < len(${rule.series}) and ${rawA} is not None and ${rawB} is not None`,
+  };
+}
+
+// The lab needs the exact readings and differences used by the pair formula.
+export function generateComparisonFormula(
+  rule: PairRuleSource,
+  maxDishes: number,
+  rounding?: DishRun["rounding"],
+): string {
+  const { valueA, valueB, difference, measured } = comparisonSource(rule, rounding);
+  return `${pairCandidates(maxDishes)}\n[[${valueA}, ${valueB}, ${difference}] if ${measured} else None for p in pairs]`;
+}
+
 /**
  * Python finding the first pair of dishes that agrees on every rule, as
  * `[a, b]` 0-based indexes, or `None` when no pair does.
@@ -190,37 +227,29 @@ export function isReservedDishName(name: string): boolean {
 export function generateAcceptedPairFormula(
   rules: readonly PairRuleSource[],
   maxDishes: number,
+  rounding?: DishRun["rounding"],
 ): string {
-  const pairs: string[] = [];
-  for (let b = 1; b < maxDishes; b += 1) {
-    for (let a = 0; a < b; a += 1) pairs.push(`(${a}, ${b})`);
-  }
-
-  const conditions = rules.flatMap((rule) => {
-    const first = `${rule.series}[p[0]]`;
-    const second = `${rule.series}[p[1]]`;
-    const difference = rounded(
-      `abs(${rounded(first, rule.decimals)} - ${rounded(second, rule.decimals)})`,
-      rule.decimals,
-    );
-    return [
-      `p[1] < len(${rule.series})`,
-      `${first} is not None`,
-      `${second} is not None`,
-      // Inclusive: a difference exactly equal to the limit agrees.
-      `${difference} <= ${rule.limit}`,
-    ];
+  const conditions = rules.map((rule) => {
+    const { difference, measured } = comparisonSource(rule, rounding);
+    return `${measured} and ${difference} <= ${rule.limit}`;
   });
 
   return [
-    `pairs = [${pairs.join(", ")}]`,
+    pairCandidates(maxDishes),
     `ok = [p for p in pairs if ${conditions.join(" and ")}]`,
     `[ok[0][0], ok[0][1]] if ok else None`,
   ].join("\n");
 }
 
 // Python averaging `series` over the accepted pair, the reported result.
-export function generateFinalFormula(series: string, decimals?: number): string {
-  const mean = `(${series}[${ACCEPTED_PAIR_CALC}[0]] + ${series}[${ACCEPTED_PAIR_CALC}[1]]) / 2`;
-  return `${rounded(mean, decimals)} if ${ACCEPTED_PAIR_CALC} else None`;
+export function generateFinalFormula(
+  series: string,
+  decimals?: number,
+  { rounding, roundBeforeAveraging }: Pick<DishRun, "rounding" | "roundBeforeAveraging"> = {},
+): string {
+  const first = `${series}[${ACCEPTED_PAIR_CALC}[0]]`;
+  const second = `${series}[${ACCEPTED_PAIR_CALC}[1]]`;
+  const readingDecimals = roundBeforeAveraging ? decimals : undefined;
+  const mean = `(${rounded(first, readingDecimals, rounding)} + ${rounded(second, readingDecimals, rounding)}) / 2`;
+  return `${rounded(mean, decimals, rounding)} if ${ACCEPTED_PAIR_CALC} else None`;
 }

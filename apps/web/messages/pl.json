@@ -103,14 +103,9 @@
       "connectedAt": "Połączono <date></date>",
       "lastUsedAt": "Ostatnio użyto <date></date>",
       "access": "Dostęp",
-      "scopes": {
-        "read": "Podgląd",
-        "experimentsWrite": "Prowadzenie eksperymentów",
-        "templatesWrite": "Wdrażanie metod",
-        "templatesCreate": "Tylko tworzenie metod"
-      },
+      "connectionId": "Identyfikator połączenia {id}",
       "disconnect": "Odłącz",
-      "confirm": "Odłączyć {client}? Aplikacja nie będzie już mogła działać w Twoim imieniu.",
+      "confirm": "Odłączyć aplikację {client} ({id})?",
       "loadErrorTitle": "Nie udało się wczytać połączonych aplikacji",
       "loadErrorFallback": "Nie udało się wczytać połączonych aplikacji."
     },
@@ -269,12 +264,37 @@
       "unknownAppTitle": "To nie jest Claude ani ChatGPT",
       "unknownAppBody": "Kontynuuj tylko, jeśli ufasz {host}.",
       "intro": "{client} będzie mógł działać w Twoim imieniu w przestrzeni laboratorium:",
-      "permissionRead": "Przeglądanie eksperymentów, zleceniodawców, formularzy laboratoryjnych, raportów, metod i poradników",
-      "chooseWrite": "Wybierz, co jeszcze może robić. Odznacz to, co ma pozostać tylko do odczytu.",
-      "scope": {
-        "experimentsWrite": "Prowadzenie eksperymentów (przyjmowanie próbek, rozpoczynanie badań, zapisywanie wartości laboratoryjnych i anulowanie zgłoszeń)",
-        "templatesWrite": "Zarządzanie metodami: tworzenie i edycja metod oraz zmiana widoczności w katalogu",
-        "templatesCreate": "Tworzenie ukrytych próbek i metod"
+      "catalogueAccess": "Dostęp do katalogu",
+      "optionalAccess": "Dodatkowy dostęp",
+      "permissions": {
+        "catalogueRead": {
+          "label": "Przeglądaj katalog",
+          "description": "Przeglądanie próbek, szablonów metod i poradników."
+        },
+        "templatesCreate": {
+          "label": "Twórz ukryte pozycje",
+          "description": "Przeglądanie katalogu oraz tworzenie ukrytych próbek i metod."
+        },
+        "templatesManage": {
+          "label": "Zarządzaj istniejącymi pozycjami",
+          "description": "Tworzenie ukrytych próbek i metod oraz edycja istniejących szablonów metod."
+        },
+        "experimentsRead": {
+          "label": "Przeglądaj dokumentację badań",
+          "description": "Przeglądanie zgłoszeń, danych zleceniodawców, przesłanych formularzy, pomiarów, wyników, eksportów JSON i opublikowanych raportów."
+        },
+        "experimentsRecord": {
+          "label": "Zapisuj pomiary",
+          "description": "Przyjmowanie próbek, rozpoczynanie badań i zapisywanie pomiarów."
+        },
+        "experimentsCancel": {
+          "label": "Anuluj zgłoszenia",
+          "description": "Anulowanie otwartych zgłoszeń z podaniem przyczyny."
+        },
+        "catalogueVisibility": {
+          "label": "Zmieniaj widoczność w katalogu publicznym",
+          "description": "Pokazywanie i ukrywanie próbek oraz metod w katalogu publicznym."
+        }
       },
       "redirectNote": "Po udzieleniu dostępu wrócisz do {host}.",
       "revokeNote": "Możesz odłączyć aplikację w dowolnym momencie w Ustawieniach → Połączone aplikacje.",
@@ -559,7 +579,8 @@
         "targetMissing": "„{target}” jest porównywane z dopuszczalnym błędem, ale nie jest ani pomiarem na każdym naczynku, ani obliczeniem w tej metodzie.",
         "targetError": "Nie udało się obliczyć „{target}”: {detail}",
         "targetNotList": "„{target}” daje jedną wartosć zamiast jednej na każde naczynko.",
-        "targetLengthMismatch": "„{target}” dało {actual} wartosci dla {expected} naczynek."
+        "targetLengthMismatch": "„{target}” dało {actual} wartosci dla {expected} naczynek.",
+        "finalMissing": "Dla zgodnych naczynek nie ma wyniku „{target}” do raportu."
       },
       "check": "Porównaj naczynka",
       "checkHint": "Zgodne z pomiarami poniżej.",
@@ -711,6 +732,7 @@
       "finishFailed": "Nie udało się zakończyć badania.",
       "dishesDisagree": "Żadne dwa naczynka nie są zgodne w granicach dopuszczalnego błędu, więc to badanie nie ma wyniku do zaraportowania. Zmierz kolejne naczynko lub powtórz pomiar tego, który wygląda błędnie.",
       "dishRunBroken": "Ta metoda ma reguły tolerancji naczynek, ale brak w niej obliczenia zaakceptowanej pary, więc nie można sprawdzić zgodności naczynek. Poproś administratora o ponowne zapisanie metody w kreatorze.",
+      "dishResultMissing": "Dla zgodnych naczynek brakuje wymaganego wyniku do raportu.",
       "reopenFailed": "Nie udało się ponownie otworzyć badania.",
       "closeFailed": "Nie udało się zmienić zgłoszenia.",
       "publishFailed": "Nie udało się opublikować sprawozdania.",
@@ -963,6 +985,29 @@
       "capturedClient": "Przechwycone wartości klienta",
       "capturedLab": "Przechwycone wartości laboratoryjne"
     },
+    "worksheetVerification": {
+      "title": "Zweryfikuj przykłady z arkusza",
+      "description": "Porównaj odczyty, decyzje i wyniki końcowe z arkusza z zapisaną metodą. Obliczenia są wykonywane w przeglądarce.",
+      "examples": "{count, plural, one {# przykład z arkusza} few {# przykłady z arkusza} many {# przykładów z arkusza} other {# przykładu z arkusza}}",
+      "run": "Uruchom weryfikację",
+      "runAgain": "Uruchom ponownie",
+      "summary": "Zgodność z arkuszem w {passed} z {total} przykładów.",
+      "example": "Przykład",
+      "expected": "Oczekiwane",
+      "actual": "Rzeczywiste",
+      "pending": "Oczekiwanie na weryfikację",
+      "matches": "Zgodność",
+      "mismatch": "Niezgodność",
+      "accept": "Zaakceptuj",
+      "repeat": "Powtórz",
+      "blank": "Puste",
+      "unavailable": "Niedostępne",
+      "pairMismatch": "Para zaakceptowana w laboratorium ({lab}) różni się od pary wskazanej przez obliczenia ({engine}).",
+      "runFailed": "Nie udało się wykonać tego przykładu.",
+      "saveFailed": "Nie udało się zapisać wyników z przeglądarki. Uruchom ponownie weryfikację, aby udostępnić wyniki asystentowi.",
+      "expired": "Weryfikacja wygasła. Poproś asystenta o przygotowanie nowej weryfikacji.",
+      "stale": "Metoda zmieniła się od przygotowania tej weryfikacji. Poproś asystenta o przygotowanie nowej weryfikacji."
+    },
     "calculationTester": {
       "title": "Przetestuj obliczenia",
       "subtitle": "Przechwytuje to, co zawierają formularze powyżej, i uruchamia na tym Twoje formuły w prawdziwym silniku obliczeniowym (puste pytanie przyjmuje wartość domyślną). Nic nie jest zapisywane.",
@@ -1035,6 +1080,12 @@
       "limitHint": "Różnice do tej wartosci uznaje się za zgodne.",
       "decimals": "Miejsca po przecinku",
       "decimalsHint": "Wyniki są do tego zaokrąglane przed porównaniem.",
+      "rounding": {
+        "label": "Sposób zaokrąglania",
+        "halfAway": "Połówki z dala od zera (domyślnie)",
+        "halfEven": "Funkcja round w Pythonie (połówki do parzystej)",
+        "excel": "Funkcja ZAOKR w Excelu (połówki z dala od zera)"
+      },
       "noTolerance": "Dopóki nie wybierzesz wyniku do porównania, ta metoda działa jak zwykła — nic nie jest porównywane i nic nie jest blokowane.",
       "roundingWarningTitle": "Ustaw miejsca po przecinku",
       "roundingWarning": "Bez zaokrąglenia różnica, którą laboratorium odczytuje dokładnie na granicy, może zostać odrzucona, ponieważ zapisane liczby mają więcej miejsc po przecinku niż pokazał przyrząd. Ustaw tą wartosc na precyzję, w której metoda podaje dopuszczalny błąd.",
@@ -1061,6 +1112,8 @@
       },
       "finals": "Wynik raportowany",
       "finalsHint": "Wartosci certyfikowane dla tej próbki, każda uśredniona z pary zgodnych naczynek.",
+      "roundBeforeAveraging": "Uśredniaj zaokrąglone odczyty",
+      "roundBeforeAveragingHint": "Przed uśrednieniem zaokrąglij każdy odczyt do liczby miejsc po przecinku określonej w regule porównania.",
       "finalsLabel": "Uśrednij i raportuj",
       "finalsPlaceholder": "Wybierz, co raportować",
       "finalsFromCalculations": "Obliczenia",
@@ -1600,10 +1653,10 @@
           },
           "consent": {
             "heading": "Sprawdź ekran zgody",
-            "body": "Po wyborze Connect zaloguj się do Harper Analytics, jeśli zostaniesz o to poproszony. Ekran zgody podaje nazwę aplikacji. Aplikacja zawsze może przeglądać eksperymenty, metody i te poradniki. Odznacz Prowadzenie eksperymentów lub Wdrażanie metod, aby nie mogła ich zmieniać.\n\nAsystent działa w Twoim imieniu. Każda czynność jest rejestrowana na Twoje konto. Aby później zmienić uprawnienia aplikacji, odłącz ją i połącz ponownie.",
+            "body": "Wybierz jeden poziom dostępu. Przeglądaj katalog umożliwia przeglądanie próbek, szablonów metod i poradników. Twórz ukryte pozycje pozwala też dodawać ukryte próbki i metody. Zarządzaj istniejącymi pozycjami pozwala także edytować istniejące szablony metod.\n\nPrzeglądaj dokumentację badań obejmuje dane zleceniodawców, przesłane formularze, wyniki, eksporty JSON i opublikowane raporty. Zapisuj pomiary, Anuluj zgłoszenia oraz Zmieniaj widoczność w katalogu publicznym to osobne uprawnienia. Przy wdrażaniu metody z arkusza wybierz Twórz ukryte pozycje i pozostaw dodatkowe opcje niezaznaczone. Szablon metody definiuje badanie. W zgłoszeniu klient przekazuje próbkę i wybiera badania do wykonania.",
             "steps": [
               "Zaloguj się do Harper Analytics, jeśli zostaniesz o to poproszony.",
-              "Odznacz dostęp, którego nie chcesz przyznać.",
+              "Wybierz poziom dostępu do katalogu i zaznacz tylko te dodatkowe uprawnienia, które chcesz przyznać.",
               "Wybierz Zezwól na dostęp."
             ]
           },
@@ -1613,14 +1666,14 @@
           },
           "ask": {
             "heading": "O co poprosić",
-            "body": "Poproś asystenta o wyświetlenie zgłoszeń oczekujących na przyjęcie próbki, rozpoczęcie metody, zapisanie odczytów lub znalezienie opublikowanego sprawozdania. Personel kończy każdą metodę w przeglądarce, gdzie wykonywane są jej obliczenia. Opublikowanie pierwszego sprawozdania w przeglądarce zamyka zgłoszenie.\n\nMożesz udostępnić arkusz z próbką, pytaniami i wzorami oraz poprosić asystenta o wdrożenie lub zmianę metody. Wcześniej zlecone eksperymenty zachowują zapisane formularze i wzory. Asystent może pokazać metodę w katalogu dopiero wtedy, gdy tabela wyników sprawozdania ma dla niej wiersz, który dodajesz na stronie sprawozdania. Asystent może też czytać te poradniki i wyjaśniać, jak działa przestrzeń laboratorium.\n\nWartości zapisane podczas trwania eksperymentu pojawiają się na żywo w otwartych formularzach laboratoryjnych współpracowników. Asystent nie może zmienić pola, które edytuje współpracownik. Jeśli choć jedna wartość jest nieprawidłowa, cały zapis zostaje odrzucony.\n\nPrzed anulowaniem zgłoszenia asystent prosi o potwierdzenie i podanie powodu."
+            "body": "Jeśli asystent ma odpowiednie uprawnienia, może wyszukać zgłoszenia oczekujące na przyjęcie próbki, rozpocząć badanie, zapisać pomiary lub znaleźć opublikowany raport. Personel kończy badanie w przeglądarce, gdzie wykonywane są obliczenia. Publikacja pierwszego raportu w przeglądarce zamyka zgłoszenie.\n\nMożesz udostępnić arkusz z próbką, pytaniami i formułami oraz poprosić asystenta o wdrożenie lub edycję metody. Wcześniejsze zgłoszenia zachowują zapisane formularze i formuły. Aby pokazać metodę w katalogu, asystent potrzebuje uprawnienia Zmieniaj widoczność w katalogu publicznym, a metoda musi mieć wiersz w tabeli wyników raportu. Wiersz dodasz na stronie raportu.\n\nPomiary zapisane w trakcie badania są od razu widoczne w otwartych formularzach innych pracowników. Asystent nie może zmienić pola, które ktoś aktualnie edytuje. Jeśli któraś wartość jest nieprawidłowa, zapis zostaje odrzucony w całości.\n\nPrzed anulowaniem zgłoszenia asystent prosi o potwierdzenie i podanie przyczyny."
           },
           "disconnect": {
             "heading": "Odłącz aplikację",
-            "body": "Możesz odłączyć aplikację w dowolnym momencie w Ustawieniach → Połączone aplikacje. Wylogowanie ze wszystkich urządzeń oraz zmiana hasła również odłączają wszystkie połączone aplikacje.",
+            "body": "W sekcji Ustawienia → Połączone aplikacje sprawdzisz uprawnienia każdego połączenia. Asystent również może podać bieżące uprawnienia i wskazać niedostępne działania. Aby je zmienić, znajdź połączenie po identyfikatorze, odłącz je i połącz ponownie z wybranymi uprawnieniami. Wylogowanie ze wszystkich urządzeń lub zmiana hasła odłącza wszystkie aplikacje.",
             "steps": [
               "Otwórz Ustawienia → Połączone aplikacje.",
-              "Wybierz Odłącz obok aplikacji.",
+              "Sprawdź nazwę aplikacji i identyfikator połączenia, a następnie wybierz Odłącz.",
               "Potwierdź, jeśli zostaniesz o to poproszony."
             ]
           }

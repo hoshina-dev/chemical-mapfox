@@ -20,6 +20,7 @@ import {
   createTemplate,
   type ExperimentTemplate as StoredTemplate,
   getTemplate,
+  getTemplateRevision,
   listSampleTypes,
   type SampleType,
   ExperimentManagerError,
@@ -28,7 +29,7 @@ import {
   updateTemplate,
 } from "@/lib/experiment-manager/client";
 
-import { onboardTemplate, setCatalogueVisibility } from "./onboarding";
+import { onboardTemplate, renameTemplateQuestion, setCatalogueVisibility } from "./onboarding";
 
 const template: ExperimentTemplate = {
   clientForm: { name: "Client", questions: [] },
@@ -64,6 +65,9 @@ describe("onboardTemplate", () => {
         createdSample: false,
         templateId: "t-new",
         published: false,
+        saved: true,
+        validation: "static",
+        worksheetVerification: "not-run",
       },
     });
     expect(createSampleType).not.toHaveBeenCalled();
@@ -180,6 +184,122 @@ describe("onboardTemplate", () => {
       error: "Give sampleId or sampleName.",
     });
     expect(createTemplate).not.toHaveBeenCalled();
+  });
+});
+
+describe("renameTemplateQuestion", () => {
+  const original: StoredTemplate = {
+    id: "t-1",
+    sampleTypeId: "s-water",
+    name: "Quality check",
+    description: "Existing description",
+    isVisibleOnWeb: true,
+    displayOrder: 2,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-02T00:00:00Z",
+    template: {
+      clientForm: { name: "Client", questions: [{ id: "sample", type: "string", label: "Sample" }] },
+      labForm: {
+        name: "Lab",
+        questions: [
+          { id: "instrument", type: "string", label: "Equipment", required: true },
+          { id: "mass", type: "number", label: "Mass" },
+        ],
+      },
+      calculations: { double: "values['mass'] * 2" },
+    },
+  };
+
+  beforeEach(() => {
+    vi.mocked(updateTemplate).mockImplementation(async (_actor, _id, update) => {
+      if (typeof update !== "function") throw new Error("Expected a field edit");
+      const body = update(original);
+      return body ? { ...original, ...body, description: body.description ?? null } : original;
+    });
+  });
+
+  it("changes only the equipment label and keeps the existing method visible", async () => {
+    const revision = getTemplateRevision(original);
+    const result = await renameTemplateQuestion("staff-ada", {
+      templateId: original.id,
+      questionId: "instrument",
+      revision,
+      label: "Instrument ID (QA)",
+    });
+    expect(result).toMatchObject({ success: true, data: { templateId: original.id, questionId: "instrument", visible: true } });
+    const updated = await vi.mocked(updateTemplate).mock.results[0]!.value as StoredTemplate;
+    const expected = structuredClone(original);
+    const labForm = expected.template.labForm as ExperimentTemplate["labForm"];
+    labForm.questions[0]!.label = "Instrument ID (QA)";
+    expect(updated).toEqual(expected);
+    expect(getTemplateRevision(updated)).not.toEqual(revision);
+    expect(createTemplate).not.toHaveBeenCalled();
+    expect(setTemplateWebVisibility).not.toHaveBeenCalled();
+  });
+
+  it("refuses to overwrite a newer revision", async () => {
+    const revision = getTemplateRevision({ ...original, updatedAt: original.createdAt });
+    const result = await renameTemplateQuestion("staff-ada", {
+      templateId: original.id,
+      questionId: "instrument",
+      revision,
+      label: "Instrument ID (QA)",
+    });
+    expect(result).toMatchObject({ success: false, status: 409, error: expect.stringContaining("get_template") });
+  });
+
+  it("reports a missing question without rewriting the method", async () => {
+    const result = await renameTemplateQuestion("staff-ada", {
+      templateId: original.id,
+      questionId: "no_such_field",
+      revision: getTemplateRevision(original),
+      label: "Instrument ID (QA)",
+    });
+    expect(result).toMatchObject({ success: false, status: 422 });
+    expect(original.template).toMatchObject({ labForm: { questions: [{ id: "instrument", label: "Equipment" }, { id: "mass" }] } });
+  });
+
+  it("preserves the revision if the requested label is already set", async () => {
+    const revision = getTemplateRevision(original);
+    const result = await renameTemplateQuestion("staff-ada", {
+      templateId: original.id,
+      questionId: "instrument",
+      revision,
+      label: "Equipment",
+    });
+    expect(result).toMatchObject({ success: true, data: { revision } });
+  });
+
+  it("renames a repeatable-group child in place", async () => {
+    const inGroup = structuredClone(original);
+    const form = inGroup.template.labForm as ExperimentTemplate["labForm"];
+    form.questions = [{
+      id: "dishes",
+      type: "repeatable-group",
+      label: "Dishes",
+      config: {
+        count: 2,
+        questions: [{ id: "instrument", type: "string", label: "Equipment", required: true }],
+      },
+    }];
+    vi.mocked(updateTemplate).mockImplementationOnce(async (_actor, _id, update) => {
+      if (typeof update !== "function") throw new Error("Expected a field edit");
+      const body = update(inGroup);
+      return { ...inGroup, template: body?.template ?? inGroup.template };
+    });
+
+    const result = await renameTemplateQuestion("staff-ada", {
+      templateId: original.id,
+      questionId: "instrument",
+      revision: getTemplateRevision(inGroup),
+      label: "Instrument ID (QA)",
+    });
+    expect(result).toMatchObject({ success: true });
+    const updated = await vi.mocked(updateTemplate).mock.results[0]!.value as StoredTemplate;
+    expect(updated.template).toMatchObject({ labForm: { questions: [{
+      id: "dishes",
+      config: { count: 2, questions: [{ id: "instrument", type: "string", label: "Instrument ID (QA)", required: true }] },
+    }] } });
   });
 });
 

@@ -1,41 +1,72 @@
 import { describe, expect, it } from "vitest";
 
-import { formatScope, grantedScopes, parseRequestedScope } from "./scopes";
-
-const ALL = ["experiments:read", "experiments:write", "templates:write"];
+import {
+  catalogueLevel,
+  consentedScope,
+  formatScope,
+  grantedScopes,
+  parseRequestedScope,
+  SCOPES,
+} from "./scopes";
 
 describe("parseRequestedScope", () => {
-  it("offers create-only on new consent and preserves legacy full grants", () => {
-    expect(parseRequestedScope(undefined)).toEqual([...ALL, "templates:create"]);
-    expect(parseRequestedScope("  ")).toEqual([...ALL, "templates:create"]);
-    expect(parseRequestedScope("staff")).toEqual(ALL);
-    expect(parseRequestedScope("experiments:read staff")).toEqual(ALL);
+  it("offers each choice when a client omits scope or requests the legacy staff scope", () => {
+    expect(parseRequestedScope(undefined)).toEqual(SCOPES);
+    expect(parseRequestedScope("  ")).toEqual(SCOPES);
+    expect(parseRequestedScope("staff")).toEqual(SCOPES);
   });
 
-  it("always includes read and returns canonical order", () => {
-    expect(parseRequestedScope("templates:write")).toEqual(["experiments:read", "templates:write"]);
-    expect(parseRequestedScope("templates:create")).toEqual(["experiments:read", "templates:create"]);
-    expect(parseRequestedScope("templates:write experiments:read templates:write")).toEqual([
-      "experiments:read",
-      "templates:write",
+  it("offers narrower catalogue choices within the requested level", () => {
+    expect(parseRequestedScope("templates:manage templates:manage")).toEqual([
+      "catalogue:read", "templates:create", "templates:manage",
     ]);
+    expect(parseRequestedScope("templates:create")).toEqual(["catalogue:read", "templates:create"]);
   });
 
-  it("rejects an unknown scope", () => {
+  it("rejects unknown scopes even when staff was also requested", () => {
     expect(parseRequestedScope("experiments:read admin")).toBeNull();
+    expect(parseRequestedScope("staff admin")).toBeNull();
+  });
+});
+
+describe("consentedScope", () => {
+  const requested = formatScope(SCOPES);
+
+  it("defaults to catalogue view and keeps catalogue levels mutually exclusive", () => {
+    expect(consentedScope(requested, [], [])).toBe("catalogue:read");
+    expect(consentedScope(requested, ["catalogue:read"], [])).toBe("catalogue:read");
+    expect(consentedScope(requested, ["templates:manage", "templates:create"], [])).toBe("catalogue:read");
+    expect(consentedScope(requested, ["templates:manage"], ["catalogue:visibility"]))
+      .toBe("catalogue:read templates:manage catalogue:visibility");
+  });
+
+  it("grants only offered permissions and keeps recording and cancellation separate", () => {
+    expect(consentedScope("catalogue:read templates:create", ["templates:manage"], ["experiments:read"]))
+      .toBe("catalogue:read");
+    expect(consentedScope(requested, ["templates:create"], ["experiments:record"]))
+      .toBe("catalogue:read templates:create experiments:record");
+    expect(consentedScope(requested, ["catalogue:read"], ["experiments:cancel"]))
+      .toBe("catalogue:read experiments:cancel");
   });
 });
 
 describe("grantedScopes", () => {
-  it("expands legacy grants and falls back to read for garbage", () => {
-    expect([...grantedScopes("staff")]).toEqual(ALL);
-    expect([...grantedScopes("experiments:read")]).toEqual(["experiments:read"]);
-    expect([...grantedScopes("bogus")]).toEqual(["experiments:read"]);
+  it("preserves old grants and uses catalogue-only for blank or invalid stored scopes", () => {
+    expect([...grantedScopes("staff")]).toEqual(SCOPES.filter((scope) => scope !== "templates:create"));
+    expect([...grantedScopes("experiments:read templates:create")]).toEqual([
+      "catalogue:read", "templates:create", "experiments:read",
+    ]);
+    expect([...grantedScopes("experiments:read experiments:write templates:write")]).toEqual([
+      "catalogue:read", "templates:manage", "experiments:read", "experiments:record",
+      "experiments:cancel", "catalogue:visibility",
+    ]);
+    expect([...grantedScopes("bogus")]).toEqual(["catalogue:read"]);
+    expect([...grantedScopes("")]).toEqual(["catalogue:read"]);
   });
-});
 
-describe("formatScope", () => {
-  it("joins in canonical order", () => {
-    expect(formatScope(["templates:write", "experiments:read"])).toBe("experiments:read templates:write");
+  it("reports one effective catalogue level", () => {
+    expect(catalogueLevel(grantedScopes("staff"))).toBe("templates:manage");
+    expect(catalogueLevel(grantedScopes("catalogue:read templates:create"))).toBe("templates:create");
+    expect(catalogueLevel(grantedScopes("experiments:read"))).toBe("catalogue:read");
   });
 });

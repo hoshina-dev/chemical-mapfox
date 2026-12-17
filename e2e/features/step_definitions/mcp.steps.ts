@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Given, Then, When } from "@cucumber/cucumber";
 
 import { CHEMFOX_ORG_ID, findUserByEmail } from "../support/fixtures.js";
-import { clickUntil } from "../support/interactions.js";
+import { clickUntil, waitForHydration } from "../support/interactions.js";
 import { seedTicket } from "../support/stub/modules/experiment-manager.js";
 import type { ChemFoxWorld } from "../support/world.js";
 
@@ -34,10 +34,12 @@ interface McpWorld extends ChemFoxWorld {
   mcpAccessToken?: string;
   mcpRefreshToken?: string;
   mcpPreviousRefreshToken?: string;
+  mcpOriginalAccessToken?: string;
   mcpProtectedResourceUrl?: string;
   lastHttp?: HttpCapture;
   lastMcp?: unknown;
   ticketIntake?: { sampleIntake: unknown; ticketNumbers: unknown };
+  worksheetCheck?: { verificationId: string; path: string };
 }
 
 const LAB_TOOLS = [
@@ -633,13 +635,64 @@ Then("the tool list does not include {string}", function (this: McpWorld, name: 
 });
 
 When(
-  "I untick {string} on the OAuth consent page",
+  "I choose {string} on the OAuth consent page",
   async function (this: McpWorld, label: string) {
-    const box = this.page.getByRole("checkbox", { name: new RegExp(`^${label}`) });
-    await box.uncheck();
-    assert.equal(await box.isChecked(), false);
+    await this.page.getByRole("radio", { name: label, exact: true }).check();
   },
 );
+
+When(
+  "I tick {string} on the OAuth consent page",
+  async function (this: McpWorld, label: string) {
+    await this.page.getByRole("checkbox", { name: label, exact: true }).check();
+  },
+);
+
+Given("I remember that MCP connection", function (this: McpWorld) {
+  assert.ok(this.mcpAccessToken);
+  this.mcpOriginalAccessToken = this.mcpAccessToken;
+});
+
+function grantRows(world: McpWorld, clientName: string) {
+  return world.page.getByRole("region", { name: /^Connection ID / }).filter({
+    has: world.page.getByText(clientName, { exact: true }),
+  });
+}
+
+Then("I see two {string} connections with distinct connection IDs", async function (this: McpWorld, clientName: string) {
+  const grants = grantRows(this, clientName);
+  await grants.nth(1).waitFor();
+  assert.equal(await grants.count(), 2);
+  const ids = await grants.evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")));
+  assert.equal(new Set(ids).size, 2);
+  for (const grant of await grants.all()) {
+    assert.equal(await grant.getByText("claude.ai", { exact: true }).count(), 1);
+  }
+});
+
+When("I disconnect the {string} grant for {string}", async function (this: McpWorld, permission: string, clientName: string) {
+  const grant = grantRows(this, clientName).filter({
+    has: this.page.getByText(permission, { exact: true }),
+  });
+  const disconnect = grant.getByRole("button", { name: "Disconnect", exact: true });
+  await waitForHydration(disconnect);
+  await disconnect.click();
+  await grant.getByRole("button", { name: "Yes", exact: true }).click();
+  await grant.waitFor({ state: "detached" });
+});
+
+Then("only the original MCP connection can access the server", async function (this: McpWorld) {
+  assert.ok(this.mcpOriginalAccessToken);
+  const payload = { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) };
+  const headers = { "Content-Type": "application/json", Accept: MCP_ACCEPT, "MCP-Protocol-Version": MCP_PROTOCOL_VERSION };
+  const revoked = await appFetch(this, "/api/mcp", {
+    ...payload,
+    headers: { ...headers, Authorization: `Bearer ${this.mcpAccessToken}` },
+  });
+  assert.equal(revoked.status, 401);
+  const remaining = await mcpRpc(this, "tools/list", undefined, this.mcpOriginalAccessToken);
+  assert.ok(rpcResult(remaining).tools);
+});
 
 Then(
   "the token response grants scope {string}",
@@ -815,3 +868,128 @@ Then(
     assert.equal(body.error, error);
   },
 );
+
+When("I onboard a moisture worksheet method, rename its equipment field, and prepare verification through MCP", async function (this: McpWorld) {
+  const sampleName = "Coal";
+  const saved = toolPayload(await mcpRpc(this, "tools/call", {
+    name: "onboard_template",
+    arguments: {
+      sampleName,
+      title: "Worksheet total moisture",
+      template: {
+        clientForm: { name: "Client", questions: [] },
+        labForm: {
+          name: "Total moisture",
+          questions: [{ id: "instrument", label: "Equipment", type: "string", required: true }, {
+            id: "dishes", label: "Dishes", type: "repeatable-group",
+            config: {
+              count: 2,
+              questions: [
+                { id: "empty_dish", label: "Empty dish and lid (g)", type: "number" },
+                { id: "sample", label: "Sample (g)", type: "number" },
+                { id: "dried", label: "Dish and sample after control drying (g)", type: "number" },
+              ],
+            },
+          }],
+          dishRun: {
+            group: "dishes", maxDishes: 2, rounding: "excel", roundBeforeAveraging: true,
+            calculations: [{ name: "wtrx", expression: "(empty_dish + sample - dried) / sample * 100" }],
+            rules: [{ target: "wtrx", label: "Moisture", limit: { kind: "absolute", value: 0.3 }, decimals: 1 }],
+            finals: ["wtrx"],
+          },
+        },
+        calculations: {},
+      },
+    },
+  }));
+  assert.equal(saved.saved, true);
+  assert.equal(saved.validation, "static");
+  assert.equal(saved.worksheetVerification, "not-run");
+  assert.ok(typeof saved.templateId === "string");
+
+  const readMethod = async () => toolPayload(await mcpRpc(this, "tools/call", {
+    name: "get_template",
+    arguments: { templateId: saved.templateId },
+  }));
+  const { revision, ...before } = await readMethod();
+  const rename = { templateId: saved.templateId, questionId: "instrument", label: "Instrument ID (QA)", revision };
+  const renamed = toolPayload(await mcpRpc(this, "tools/call", { name: "rename_template_question", arguments: rename }));
+  const { revision: newRevision, ...after } = await readMethod();
+  assert.notEqual(revision, newRevision);
+  assert.equal(renamed.revision, newRevision);
+  assert.equal(after.visible, false);
+  const expected = structuredClone(before);
+  const template = expected.template as { labForm: { questions: { id: string; label: string }[] } };
+  const question = template.labForm.questions.find(({ id }) => id === rename.questionId);
+  assert.ok(question);
+  question.label = rename.label;
+  assert.deepEqual(after, expected);
+  const stale = rpcResult(await mcpRpc(this, "tools/call", {
+    name: "rename_template_question",
+    arguments: { ...rename, label: "Stale edit" },
+  }));
+  assert.equal(stale.isError, true);
+  assert.deepEqual(await readMethod(), { revision: newRevision, ...after });
+  const methods = toolPayload(await mcpRpc(this, "tools/call", {
+    name: "list_templates",
+    arguments: { sampleId: saved.sampleId },
+  }));
+  assert.ok(Array.isArray(methods));
+  assert.deepEqual(methods.filter((method) => method.title === "Worksheet total moisture").map((method) => method.templateId), [saved.templateId]);
+
+  const rows = [
+    ["QA-01", [210.01, 211.17], [301.51, 302.87], [8.5, 8.3], 8.4],
+    ["QA-02", [220.40, 219.90], [307.10, 306.80], [13.3, 13.1], 13.2],
+    ["Inclusive tolerance", [200, 200], [285.50, 285.80], [14.5, 14.2], 14.4],
+    ["Outside tolerance", [200, 200], [285.50, 285.90], [14.5, 14.1], null],
+    ["Two midpoints", [200, 200], [291.75, 291.75], [8.3, 8.3], 8.3],
+    ["Rounded readings within tolerance", [200, 200], [291.75, 291.40], [8.3, 8.6], 8.5],
+    ["Round readings before averaging", [200, 200], [291.54, 291.64], [8.5, 8.4], 8.5],
+  ] as const;
+  const cases = rows.map(([name, emptyDish, dried, readings, final]) => ({
+    name,
+    values: { empty_dish: emptyDish, sample: [100, 100], dried },
+    expected: { readings: { wtrx: readings }, decision: final === null ? "repeat" : "accept", finals: { final_wtrx: final } },
+  }));
+  const check = toolPayload(await mcpRpc(this, "tools/call", {
+    name: "prepare_worksheet_verification",
+    arguments: { templateId: saved.templateId, cases },
+  }));
+  assert.equal(check.status, "pending");
+  assert.ok(typeof check.url === "string" && typeof check.verificationId === "string");
+  this.worksheetCheck = { verificationId: check.verificationId, path: new URL(check.url).pathname };
+});
+
+async function worksheetStatus(world: McpWorld) {
+  assert.ok(world.worksheetCheck);
+  return toolPayload(await mcpRpc(world, "tools/call", {
+    name: "get_worksheet_verification",
+    arguments: { verificationId: world.worksheetCheck.verificationId },
+  }));
+}
+
+Then("MCP shows the worksheet verification as pending", async function (this: McpWorld) {
+  assert.equal((await worksheetStatus(this)).status, "pending");
+});
+
+When("I run worksheet verification in the browser", { timeout: 120_000 }, async function (this: McpWorld) {
+  assert.ok(this.worksheetCheck);
+  await this.goto(this.worksheetCheck.path);
+  const run = this.page.getByRole("button", { name: "Run verification", exact: true });
+  await waitForHydration(run);
+  await run.click();
+  const summary = this.page.getByRole("status").getByText(/of 7 examples match the worksheet\./);
+  await summary.waitFor({ timeout: 95_000 });
+  await this.page.getByRole("button", { name: "Run again", exact: true }).and(this.page.locator(":enabled")).waitFor();
+});
+
+Then("MCP shows seven matching worksheet examples with the expected report values", async function (this: McpWorld) {
+  const report = await worksheetStatus(this);
+  assert.equal(report.status, "verified", JSON.stringify(report));
+  assert.equal(report.source, "signed-in browser");
+  const comparisons = report.comparisons;
+  assert.ok(Array.isArray(comparisons));
+  assert.equal(comparisons.length, 7);
+  assert.ok(comparisons.every((entry) => entry.matches), JSON.stringify(comparisons));
+  assert.deepEqual(comparisons.map((entry) => entry.actual.finals.final_wtrx), [8.4, 13.2, 14.4, null, 8.3, 8.5, 8.5]);
+});

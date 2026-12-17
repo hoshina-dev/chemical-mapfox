@@ -14,13 +14,19 @@ vi.mock("@/lib/collab/room", () => ({
 vi.mock("@/lib/experiment-manager/client", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/experiment-manager/client")>()),
   finishExperiment: vi.fn(),
+  getTicket: vi.fn(),
   getTicketText: vi.fn(),
 }));
 
 import { resetRoom } from "@/lib/collab/room";
-import { finishExperiment, getTicketText } from "@/lib/experiment-manager/client";
+import {
+  finishExperiment,
+  getTicket,
+  getTicketText,
+  type Ticket,
+} from "@/lib/experiment-manager/client";
 
-import { finish } from "./lifecycle";
+import { finish, finishInputs } from "./lifecycle";
 
 const ROOM = "ticket-1_exp-1";
 
@@ -32,15 +38,38 @@ function calculations(extra: Record<string, { result?: unknown }> = {}): string 
   });
 }
 
-/** The stored ticket text, whose experiment has `rules` dish rules (none: no dish run). */
-function ticketWith(rules?: unknown[]): string {
-  const labForm = rules ? { dishRun: { rules } } : {};
-  return JSON.stringify({ experiments: [{ id: "exp-1", context: { labForm } }] });
+function storedDishRun(dishRun?: { rules?: unknown[]; finals?: string[] }) {
+  vi.mocked(getTicket).mockResolvedValue({
+    experiments: [{ id: "exp-1", context: { labForm: { dishRun } } }],
+  } as Ticket);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getTicketText).mockResolvedValue(ticketWith());
+  storedDishRun();
+});
+
+describe("finishInputs", () => {
+  it("jointly normalizes dish readings while retaining the saved numeric literals", async () => {
+    vi.mocked(getTicketText).mockResolvedValue(`{"experiments":[
+      {"id":"exp-1","contextVersion":3,"context":{
+        "labForm":{
+          "dishRun":{"group":"dishes"},
+          "questions":[{
+            "id":"dishes","type":"repeatable-group","config":{
+              "count":3,"questions":[{"id":"B"},{"id":"C"}]
+            }
+          }]
+        },
+        "values":{"B":[1.0,2.0,null],"C":[3.0],"intake":4.0}
+      }}
+    ]}`);
+    const result = await finishInputs(ROOM);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.version).toBe(3);
+    expect(result.data.experimentJson).toContain('"values":{"B":[1.0,2.0],"C":[3.0,null],"intake":4.0}');
+  });
 });
 
 describe("finish", () => {
@@ -61,6 +90,7 @@ describe("finish", () => {
   });
 
   it("finishes a dish run once a pair has been accepted", async () => {
+    storedDishRun({ finals: ["G"] });
     const result = await finish(
       "actor-1",
       ROOM,
@@ -105,16 +135,29 @@ describe("finish", () => {
   // Saved before the builder blocked broken dish runs: rules exist, the generated
   // accepted_pair does not, so the agreement check cannot be skipped.
   it("refuses a method with dish rules but no accepted_pair calculation", async () => {
-    vi.mocked(getTicketText).mockResolvedValue(ticketWith([{ target: "G" }]));
+    storedDishRun({ rules: [{ target: "G" }] });
     const result = await finish("actor-1", ROOM, 3, calculations());
     expect(result).toEqual({ success: false, error: "dishRunBroken" });
     expect(finishExperiment).not.toHaveBeenCalled();
   });
 
   it("still finishes a method whose dish run has no rules", async () => {
-    vi.mocked(getTicketText).mockResolvedValue(ticketWith([]));
+    storedDishRun({ rules: [] });
     const result = await finish("actor-1", ROOM, 3, calculations());
     expect(result).toEqual({ success: true, data: null });
+  });
+
+  it.each([null, undefined])("refuses an accepted dish run with a %s required result", async (result) => {
+    storedDishRun({ finals: ["G"] });
+    const payload = calculations({
+      accepted_pair: { result: [0, 1] },
+      ...(result === undefined ? {} : { final_G: { result } }),
+    });
+    await expect(finish("actor-1", ROOM, 3, payload)).resolves.toEqual({
+      success: false,
+      error: "dishResultMissing",
+    });
+    expect(finishExperiment).not.toHaveBeenCalled();
   });
 
   it("refuses a room id that is not {ticketId}_{experimentId}", async () => {

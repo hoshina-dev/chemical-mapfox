@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { Given, Then, When } from "@cucumber/cucumber";
 
 import {
+  generateAcceptedPairFormula,
+  generateDishFormula,
+  generateFinalFormula,
+} from "../../../apps/web/src/lib/forms/dishFormula.js";
+import {
   findTicket,
   type TemplateBody,
 } from "../support/stub/modules/experiment-manager.js";
@@ -129,6 +134,68 @@ Given(
   },
 );
 
+Given(
+  "a worksheet dish run {string} with readings {float} and {float}",
+  function (this: ChemFoxWorld, contextId: string, first: number, second: number) {
+    const options = { rounding: "excel", roundBeforeAveraging: true } as const;
+    const rule = {
+      target: "wtrx",
+      label: "Total moisture",
+      limit: { kind: "absolute", value: 0.3 },
+      decimals: 1,
+    } as const;
+    const masses = ["dish_mass", "sample_mass", "after_mass"];
+    const expression = "(dish_mass + sample_mass - after_mass) / sample_mass * 100";
+    const reading = generateDishFormula(
+      expression,
+      (name) => masses.includes(name) ? `values['${name}']` : undefined,
+    );
+    assert.ok(reading.ok);
+    seedTicketFor(undefined, {
+      id: contextId,
+      name: `Experiment ${contextId}`,
+      stage: "IN_PROGRESS",
+      methods: [{
+        name: "Worksheet total moisture",
+        body: {
+          labForm: {
+            name: "Lab form",
+            questions: [{
+              id: "dishes",
+              type: "repeatable-group",
+              label: "Dish",
+              config: {
+                count: MAX_DISHES,
+                questions: masses.map((id) => ({ id, type: "number", label: id })),
+              },
+            }],
+            dishRun: {
+              group: "dishes",
+              maxDishes: MAX_DISHES,
+              calculations: [{ name: "wtrx", expression }],
+              rules: [rule],
+              finals: ["wtrx"],
+              ...options,
+            },
+          },
+          calculations: {
+            wtrx: { formula: reading.formula },
+            accepted_pair: {
+              formula: generateAcceptedPairFormula(
+                [{ series: "wtrx", limit: rule.limit.value, decimals: rule.decimals }],
+                MAX_DISHES,
+                options.rounding,
+              ),
+            },
+            final_wtrx: { formula: generateFinalFormula("wtrx", 1, options) },
+          },
+        },
+        values: { dish_mass: [200, 200], sample_mass: [100, 100], after_mass: [300 - first, 300 - second] },
+      }],
+    });
+  },
+);
+
 // --- actions -------------------------------------------------------------
 
 When("I compare the dishes", async function (this: ChemFoxWorld) {
@@ -176,6 +243,28 @@ Then(
     await this.page
       .getByText(/^Final result, from dishes \d+ and \d+$/)
       .waitFor({ state: "visible", timeout: 30_000 });
+  },
+);
+
+Then(
+  "the worksheet report should display {string}",
+  async function (this: ChemFoxWorld, expected: string) {
+    await this.page
+      .getByText("Total moisture", { exact: true })
+      .locator("..")
+      .getByText(expected, { exact: true })
+      .waitFor({ state: "visible", timeout: 30_000 });
+  },
+);
+
+Then(
+  "experiment-manager should store worksheet result {float} for {string}",
+  function (this: ChemFoxWorld, expected: number, contextId: string) {
+    const stored = findTicket(contextId)?.experiments[0].context.calculations;
+    assert.ok(stored, "experiment-manager did not store calculations");
+    const calcs = JSON.parse(JSON.stringify(stored)) as Record<string, { result?: unknown }>;
+    assert.deepEqual(calcs.accepted_pair?.result, [0, 1]);
+    assert.equal(calcs.final_wtrx?.result, expected);
   },
 );
 

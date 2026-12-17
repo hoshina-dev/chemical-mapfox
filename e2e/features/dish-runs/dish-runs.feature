@@ -55,3 +55,30 @@ Feature: Dish runs in the lab workspace
     Then the dish run panel should not be shown
     When I finish the experiment "ctx-no-dishes"
     Then ticket "ctx-no-dishes" should be in the "COMPLETED" stage
+
+  Scenario Outline: Worksheet rounding determines the displayed and stored report result
+    Given a worksheet dish run "ctx-dish-worksheet" with readings <first> and <second>
+    When I visit "/internal/experiment/ctx-dish-worksheet"
+    And I compare the dishes
+    Then dishes 1 and 2 should be the accepted pair
+    And the worksheet report should display "<report>"
+    When I finish the experiment "ctx-dish-worksheet"
+    Then ticket "ctx-dish-worksheet" should be in the "COMPLETED" stage
+    And experiment-manager should store worksheet result <report> for "ctx-dish-worksheet"
+
+    Examples:
+      | first | second | report |
+      | 8.5   | 8.3    | 8.4    |
+      | 13.3  | 13.1   | 13.2   |
+      | 14.5  | 14.2   | 14.4   |
+      | 8.25  | 8.25   | 8.3    |
+      | 8.25  | 8.60   | 8.5    |
+      | 8.46  | 8.36   | 8.5    |
+
+  Scenario: An out-of-tolerance worksheet pair has no report result
+    Given a worksheet dish run "ctx-dish-worksheet-repeat" with readings 14.5 and 14.1
+    When I visit "/internal/experiment/ctx-dish-worksheet-repeat"
+    And I compare the dishes
+    Then the dish run should say "The dishes measured so far don’t agree — measure dish 3"
+    And the worksheet report should display "—"
+    And finishing the experiment should be blocked

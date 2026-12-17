@@ -5,24 +5,24 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/app/actions/onboarding";
 import { compileDishCalculations } from "@/lib/builder";
-import { onboardingPath, sampleOnboardingPath } from "@/lib/internal/routes";
+import type { StoredTemplate } from "@/lib/experiment/templates";
+import { onboardingPath, sampleOnboardingPath, templateBuilderPath } from "@/lib/internal/routes";
 import { logHandledError } from "@/lib/log/handled";
 import {
   createSampleType,
   createTemplate,
+  ExperimentManagerError,
   getTemplate,
+  getTemplateRevision,
   listSampleTypes,
   experimentManagerMessage,
   setSampleTypeWebVisibility,
   setTemplateWebVisibility,
   updateTemplate,
 } from "@/lib/experiment-manager/client";
-import { templateBody } from "@/lib/experiment-manager/mappers";
+import { templateBody, templateToLoaded } from "@/lib/experiment-manager/mappers";
 
 import { inspectFormulas } from "./formulas";
-
-// Method onboarding for the MCP tools. Formulas are only checked statically:
-// running them is the browser's job (a person tests them on the builder page).
 
 export interface OnboardInput {
   sampleId?: string;
@@ -42,6 +42,10 @@ export interface OnboardedTemplate {
   sampleName: string;
   createdSample: boolean;
   templateId: string;
+  revision: string;
+  saved: true;
+  validation: "static";
+  worksheetVerification: "not-run";
   published: boolean;
   warning?: string;
 }
@@ -58,8 +62,9 @@ function failure(
   fallback: string,
   op: string,
 ): ActionResult<never> {
-  logHandledError(error, { op });
-  return { success: false, error: experimentManagerMessage(error, fallback) };
+  const status = error instanceof ExperimentManagerError ? error.status : undefined;
+  logHandledError(error, { op, status, expected: status === 409 });
+  return { success: false, error: experimentManagerMessage(error, fallback), status };
 }
 
 /** The sample type by id, else by name (case-insensitive), created when the name is new. */
@@ -138,10 +143,10 @@ export async function onboardTemplate(
   }
 
   let sample: { id: string; name: string; created: boolean };
-  let templateId: string;
+  let saved: Awaited<ReturnType<typeof getTemplate>>;
   try {
     if (input.templateId) {
-      const saved = await updateTemplate(
+      saved = await updateTemplate(
         actor,
         input.templateId,
         templateBody(meta, template),
@@ -150,14 +155,11 @@ export async function onboardTemplate(
         (s) => s.id === saved.sampleTypeId,
       )?.name;
       sample = { id: saved.sampleTypeId, name: name ?? "", created: false };
-      templateId = saved.id;
     } else {
       const resolved = await resolveSample(actor, input);
       if (!resolved.success) return resolved;
       sample = resolved.data;
-      templateId = (
-        await createTemplate(actor, sample.id, templateBody(meta, template))
-      ).id;
+      saved = await createTemplate(actor, sample.id, templateBody(meta, template));
     }
   } catch (error) {
     return failure(
@@ -172,7 +174,7 @@ export async function onboardTemplate(
   if (input.publish === true) {
     try {
       await setSampleTypeWebVisibility(actor, sample.id, true);
-      await setTemplateWebVisibility(actor, templateId, true);
+      saved = await setTemplateWebVisibility(actor, saved.id, true);
       published = true;
     } catch (error) {
       logHandledError(error, {
@@ -193,11 +195,55 @@ export async function onboardTemplate(
       sampleId: sample.id,
       sampleName: sample.name,
       createdSample: sample.created,
-      templateId,
+      templateId: saved.id,
+      revision: getTemplateRevision(saved),
+      saved: true,
+      validation: "static",
+      worksheetVerification: "not-run",
       published,
       warning,
     },
   };
+}
+
+export async function renameTemplateQuestion(
+  actor: string,
+  input: { templateId: string; questionId: string; revision: string; label: string },
+): Promise<ActionResult<{ templateId: string; questionId: string; label: string; revision: string; visible: boolean }>> {
+  const { templateId, questionId, revision, label } = input;
+  try {
+    const saved = await updateTemplate(actor, templateId, (current) => {
+      if (getTemplateRevision(current) !== revision) {
+        throw new ExperimentManagerError("Stale template revision", 409, "The method changed. Read it again with get_template and retry using the new revision.");
+      }
+      if (!templateToLoaded(current).valid) {
+        throw new ExperimentManagerError("Invalid template", 422, "The stored template is invalid and needs repair in the builder before editing a question.");
+      }
+
+      // Edit the wire copy so legacy formula and field representations survive the PUT.
+      const template = structuredClone(current.template) as Record<string, unknown> & StoredTemplate;
+      const matches = [template.clientForm, template.labForm].flatMap((form) =>
+        form?.questions.flatMap((question) =>
+          question.type === "repeatable-group" ? [question, ...question.config.questions] : [question],
+        ).filter((question) => question.id === questionId) ?? [],
+      );
+      const [question] = matches;
+      if (!question || matches.length !== 1) {
+        throw new ExperimentManagerError("Question ID is missing or ambiguous", 422, `Expected exactly one question with id ${questionId}.`);
+      }
+      if (question.label === label) return null;
+      question.label = label;
+      return { name: current.name, description: current.description, template };
+    });
+    refreshOnboarding(saved.sampleTypeId);
+    revalidatePath(templateBuilderPath({ sampleId: saved.sampleTypeId, templateId: saved.id }));
+    return {
+      success: true,
+      data: { templateId: saved.id, questionId, label, revision: getTemplateRevision(saved), visible: saved.isVisibleOnWeb },
+    };
+  } catch (error) {
+    return failure(error, "Could not rename this question.", "renameTemplateQuestion");
+  }
 }
 
 /** Show or hide a sample type, or one of its templates. */

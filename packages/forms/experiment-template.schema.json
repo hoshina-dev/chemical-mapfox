@@ -23,6 +23,56 @@
         "questions": {
           "type": "array",
           "items": { "$ref": "#/$defs/question" }
+        },
+        "dishRun": { "$ref": "#/$defs/dishRun" }
+      }
+    },
+
+    "dishRun": {
+      "type": "object",
+      "required": ["group", "maxDishes", "rules"],
+      "properties": {
+        "group": { "type": "string" },
+        "maxDishes": { "type": "integer", "minimum": 2 },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["target", "label", "limit"],
+            "properties": {
+              "target": { "type": "string" },
+              "label": { "type": "string" },
+              "limit": {
+                "type": "object",
+                "required": ["kind", "value"],
+                "properties": {
+                  "kind": { "const": "absolute" },
+                  "value": { "type": "number" }
+                }
+              },
+              "decimals": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "calculations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "expression"],
+            "properties": {
+              "name": { "type": "string" },
+              "expression": { "type": "string" }
+            }
+          }
+        },
+        "finals": { "type": "array", "items": { "type": "string" } },
+        "rounding": {
+          "enum": ["half-even", "excel"],
+          "description": "Defaults to half away from zero. Select Python round (half to even) or Excel-style decimal rounding explicitly."
+        },
+        "roundBeforeAveraging": {
+          "type": "boolean",
+          "description": "Use rounded readings in the report average when a rule specifies decimals. Defaults to averaging raw readings."
         }
       }
     },

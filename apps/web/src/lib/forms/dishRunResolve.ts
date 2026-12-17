@@ -11,7 +11,11 @@ import {
   readDishGroup,
   touchedDishes,
 } from "@/lib/forms/dishColumns";
-import { finalCalcName } from "@/lib/forms/dishFormula";
+import {
+  ACCEPTED_PAIR_CALC,
+  finalCalcName,
+  generateComparisonFormula,
+} from "@/lib/forms/dishFormula";
 import {
   type DishRunIssue,
   type DishRunState,
@@ -32,7 +36,7 @@ export type DishRunEvaluator = (
 
 /**
  * Decide a dish run: evaluate the per-dish series with the real calculation
- * engine, then let `evaluateDishRun` pick the pair.
+ * engine, then turn its decision into the lab panel's state.
  *
  * The engine is the same one that computes the results stored on finish, so the
  * figures this panel shows are the figures the certificate prints.
@@ -67,8 +71,7 @@ export async function resolveDishRun(
     });
   }
 
-  // Normalize before evaluating, with the same helper the persist path uses, so
-  // the engine sees exactly the columns it will see at submit.
+  // Use the same dish columns as the preview and finish evaluations.
   const normalized = normalizeDishColumns(template.labForm, values);
   const dishes = group ? activeDishCount(group, normalized) : 0;
 
@@ -81,17 +84,44 @@ export async function resolveDishRun(
     });
   }
 
-  const response = await evaluate(templateToCalculationDryRun(template, normalized));
+  const request = templateToCalculationDryRun(template, normalized);
+  const hasFinals = (dishRun.finals ?? []).length > 0;
+  // Older frozen templates use Python's round() without declaring a mode.
+  const acceptedFormula = template.calculations[ACCEPTED_PAIR_CALC]?.formula ?? "";
+  const rounding = dishRun.rounding ?? (/\bround\(/.test(acceptedFormula) ? "half-even" : undefined);
+  const comparisonNames = limits.map((rule, index) => {
+    if (rule.decimals === undefined || dishes < 2) return;
+    // Legacy rules-only methods have no generated report decision to reconcile.
+    if (!hasFinals && dishRun.rounding === undefined) return;
+    const calculation = Object.hasOwn(template.calculations, rule.target);
+    if (!calculation && !group.childIds.includes(rule.target)) return;
+    const series = calculation ? rule.target : `values['${rule.target}']`;
+    // This name is only used by the dry run and cannot shadow a Python variable.
+    const name = `dish-comparison:${index}`;
+    request.calculations[name] = {
+      formula: generateComparisonFormula(
+        { ...rule, series },
+        Math.min(dishes, dishRun.maxDishes),
+        rounding,
+      ),
+    };
+    return name;
+  });
+  const response = await evaluate(request);
 
-  const rules: ResolvedRule[] = limits.map((rule) => {
+  const rules: ResolvedRule[] = limits.map((rule, index) => {
+    const comparison = response.calculations[comparisonNames[index] ?? ""];
+    const comparisons = comparison?.status === "ok" && Array.isArray(comparison.result)
+      ? comparison.result.map(comparisonResult)
+      : undefined;
     const outcome = response.calculations[rule.target];
     if (!outcome) {
       // A comparison may name a measurement rather than a calculation
       const column = response.values[rule.target];
-      if (Array.isArray(column)) return { ...rule, result: column };
+      if (Array.isArray(column)) return { ...rule, result: column, comparisons };
       return { ...rule, result: undefined };
     }
-    if (outcome.status === "ok") return { ...rule, result: outcome.result };
+    if (outcome.status === "ok") return { ...rule, result: outcome.result, comparisons };
     if (outcome.status === "skipped") {
       return { ...rule, result: Array.from({ length: dishes }, () => null) };
     }
@@ -106,7 +136,7 @@ export async function resolveDishRun(
     const calculation = finalCalcName(target);
     const outcome = response.calculations[calculation];
     const value =
-      outcome?.status === "ok" && typeof outcome.result === "number"
+      outcome?.status === "ok" && typeof outcome.result === "number" && Number.isFinite(outcome.result)
         ? outcome.result
         : null;
     return {
@@ -117,11 +147,35 @@ export async function resolveDishRun(
     };
   });
 
+  const decision = response.calculations[ACCEPTED_PAIR_CALC];
+  const pair = decision?.status === "ok" ? decision.result : null;
+  const acceptedPair: [number, number] | null = Array.isArray(pair) &&
+    pair.length === 2 && pair.every(Number.isInteger)
+    ? [pair[0] + 1, pair[1] + 1]
+    : null;
+  if (hasFinals && !decision) {
+    issues.push({ code: "targetMissing", target: ACCEPTED_PAIR_CALC });
+  } else if (decision?.status === "error") {
+    issues.push({
+      code: "targetError",
+      target: ACCEPTED_PAIR_CALC,
+      detail: decision.error?.message,
+    });
+  }
+
   return evaluateDishRun({
     rules,
     reported,
+    acceptedPair: hasFinals ? acceptedPair : undefined,
     activeDishCount: dishes,
     maxDishes: dishRun.maxDishes,
     dishTouched: touchedDishes(group, normalized),
+    issues,
   });
+}
+
+function comparisonResult(value: unknown): [number, number, number] | null {
+  return Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
+    ? [value[0], value[1], value[2]]
+    : null;
 }

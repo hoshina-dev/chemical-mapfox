@@ -6,6 +6,7 @@ import {
   readExperimentData,
 } from "@/lib/mcp/experiment-data";
 import { oauthJson, preflight, withCors } from "@/lib/oauth/http";
+import { grantedScopes } from "@/lib/oauth/scopes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,9 @@ export async function GET(
 ) {
   const actor = await authenticateMcp(request, await getRequestOrigin());
   if (actor instanceof Response) return actor;
+  if (!grantedScopes(actor.scope).has("experiments:read")) {
+    return oauthJson({ error: "insufficient_scope" }, 403);
+  }
 
   const { contextId } = await params;
   const experimentId =

@@ -6,6 +6,13 @@ import { type AbstractIntlMessages, createTranslator } from "next-intl";
 import en from "@/../messages/en.json";
 import { CLIENT_DOC_GUIDES, type DocsNavItem, STAFF_DOC_GUIDES } from "@/lib/docs/nav";
 import { staffComponentsPath, staffDocsPath } from "@/lib/docs/routes";
+import {
+  CATALOGUE_LEVELS,
+  catalogueLevel,
+  OPTIONAL_SCOPES,
+  type Scope,
+  SCOPE_COPY,
+} from "@/lib/oauth/scopes";
 
 /**
  * The site's own how-to guides (the copy /internal/docs and /experiment/docs
@@ -135,7 +142,7 @@ function renderQuestionTypes(): string {
 }
 
 /** Markdown for one doc, or null for an unknown id. */
-export function readDoc(id: string, origin: string): string | null {
+export function readDoc(id: string, origin: string, connection?: string): string | null {
   const summary = listDocs().find((doc) => doc.id === id);
   if (!summary) return null;
   if (id === DISH_RUNS_ID) {
@@ -154,5 +161,26 @@ export function readDoc(id: string, origin: string): string | null {
     id === QUESTION_TYPES_ID
       ? renderQuestionTypes()
       : renderGuide(summary.audience, GUIDES.find((g) => g.id === id)!.key);
-  return `${body}\n\nPage: ${origin}${summary.path}`;
+  const access = id === "staff/ai-assistants" && connection ? `\n\n${connection}` : "";
+  return `${body}${access}\n\nPage: ${origin}${summary.path}`;
+}
+
+
+export function describeConnection(grantId: string, scopes: ReadonlySet<Scope>): string {
+  const label = (scope: Scope) => en.auth.oauth.permissions[SCOPE_COPY[scope]].label;
+  const level = catalogueLevel(scopes);
+  const available = [level, ...OPTIONAL_SCOPES.filter((scope) => scopes.has(scope))];
+  const unavailable = [
+    ...CATALOGUE_LEVELS.slice(CATALOGUE_LEVELS.indexOf(level) + 1),
+    ...OPTIONAL_SCOPES.filter((scope) => !scopes.has(scope)),
+  ];
+  return [
+    `Connection ID ${grantId}`,
+    "",
+    "Current permissions",
+    ...available.map((scope) => `- ${label(scope)}`),
+    ...(unavailable.length ? ["", "Unavailable permissions", ...unavailable.map((scope) => `- ${label(scope)}`)] : []),
+    "",
+    "To change permissions, find this connection in Settings → Connected apps, disconnect it and connect again.",
+  ].join("\n");
 }

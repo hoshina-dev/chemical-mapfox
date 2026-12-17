@@ -30,7 +30,8 @@ export type DishRunIssueCode =
   /** The target produced a scalar where a per-dish list was required. */
   | "targetNotList"
   /** The target produced a list of the wrong length */
-  | "targetLengthMismatch";
+  | "targetLengthMismatch"
+  | "finalMissing";
 
 export interface DishRunIssue {
   code: DishRunIssueCode;
@@ -58,6 +59,8 @@ export interface ResolvedRule {
   result: unknown;
   /** Set when the calculation did not evaluate. */
   error?: string;
+  /** Engine readings and difference in candidate-pair order. */
+  comparisons?: (readonly [number, number, number] | null)[];
 }
 
 export interface RuleComparison {
@@ -115,6 +118,8 @@ export interface EvaluateDishRunInput {
   rules: ResolvedRule[];
   /** Reported values read from the engine, passed straight through. */
   reported?: ReportedValue[];
+  /** When supplied, the generated calculation decides which pair to report. */
+  acceptedPair?: [number, number] | null;
   /** From `activeDishCount` in `dishColumns.ts`. */
   activeDishCount: number;
   maxDishes: number;
@@ -228,7 +233,7 @@ export function evaluateDishRun(input: EvaluateDishRunInput): DishRunState {
     input.dishTouched ??
     Array.from({ length: activeDishCount }, (_, index) => dishMeasurable[index] === true);
 
-  const pairs: PairComparison[] = pairOrder(activeDishCount).map(([a, b]) => {
+  const pairs: PairComparison[] = pairOrder(activeDishCount).map(([a, b], index) => {
     const comparable = dishMeasurable[a - 1] === true && dishMeasurable[b - 1] === true;
     const ruleResults: RuleComparison[] = prepared.map((rule) => {
       const rawA = rule.series[a - 1];
@@ -244,9 +249,10 @@ export function evaluateDishRun(input: EvaluateDishRunInput): DishRunState {
           within: false,
         };
       }
-      const valueA = roundHalfAway(rawA, rule.decimals);
-      const valueB = roundHalfAway(rawB, rule.decimals);
-      const diff = roundHalfAway(Math.abs(valueA - valueB), rule.decimals);
+      const compared = rule.comparisons?.[index];
+      const valueA = compared?.[0] ?? roundHalfAway(rawA, rule.decimals);
+      const valueB = compared?.[1] ?? roundHalfAway(rawB, rule.decimals);
+      const diff = compared?.[2] ?? roundHalfAway(Math.abs(valueA - valueB), rule.decimals);
       return {
         target: rule.target,
         label: rule.label,
@@ -270,7 +276,10 @@ export function evaluateDishRun(input: EvaluateDishRunInput): DishRunState {
   });
 
   const measurableCount = dishMeasurable.filter(Boolean).length;
-  const accepted = pairs.find((pair) => pair.accepted) ?? null;
+  const authoritative = input.acceptedPair;
+  const accepted = authoritative === undefined
+    ? pairs.find((pair) => pair.accepted)
+    : pairs.find((pair) => pair.a === authoritative?.[0] && pair.b === authoritative[1]);
 
   const firstUnmeasured = dishMeasurable.indexOf(false);
   const nextIncomplete = firstUnmeasured === -1 ? activeDishCount : firstUnmeasured;
@@ -284,6 +293,19 @@ export function evaluateDishRun(input: EvaluateDishRunInput): DishRunState {
   };
 
   if (accepted) {
+    const missing = reported.filter((final) => final.value === null);
+    if (missing.length > 0) {
+      return {
+        ...inertState(
+          "CONFIG_ERROR",
+          reported,
+          missing.map((final) => ({ code: "finalMissing", target: final.label })),
+          activeDishCount,
+        ),
+        pairs,
+        dishMeasurable,
+      };
+    }
     const staleDishes: number[] = [];
     for (let dish = 1; dish <= activeDishCount; dish += 1) {
       if (dish === accepted.a || dish === accepted.b) continue;

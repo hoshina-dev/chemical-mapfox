@@ -13,12 +13,24 @@ export const ENGINE_SOURCE = String.raw`
 import ast
 import copy
 import datetime
+from decimal import Decimal, ROUND_HALF_UP
 import json
 import math
 import statistics
 
+
+def excel_round(value, decimals):
+    if decimals >= 324:
+        return value
+    # Excel uses 15 significant decimal digits and rounds midpoint ties away
+    # from zero. Format first so binary arithmetic noise cannot move a tie.
+    decimal = Decimal(format(value, ".15g"))
+    return float(decimal.scaleb(decimals).to_integral_value(rounding=ROUND_HALF_UP).scaleb(-decimals))
+
+
 CALC_BUILTINS = {
     "round": round,
+    "excel_round": excel_round,
     "abs": abs,
     "min": min,
     "max": max,
@@ -33,7 +45,7 @@ CALC_BUILTINS = {
 # Formulas can set attributes on what they're given (math.pi = 3, mean.x = 1).
 # The backend runs each request in a fresh process; this interpreter is
 # reused, so restore them.
-_SHARED = (math, statistics.mean, statistics.median, statistics.stdev)
+_SHARED = (math, statistics.mean, statistics.median, statistics.stdev, excel_round)
 _SHARED_STATE = [dict(vars(obj)) for obj in _SHARED]
 
 
