@@ -1,4 +1,8 @@
 import { DocsGuide } from "@/components/docs/DocsGuide";
+import { getRequestOrigin } from "@/lib/http/origin";
+import { mcpResourceUrl } from "@/lib/oauth/metadata";
+
+import { ConnectorUrlField } from "./ConnectorUrlField";
 
 const SECTIONS = [
   "connect",
@@ -8,6 +12,14 @@ const SECTIONS = [
   "disconnect",
 ] as const;
 
-export default function StaffDocsAiAssistantsPage() {
-  return <DocsGuide namespace="docs.staff.aiAssistants" sections={SECTIONS} />;
+export default async function StaffDocsAiAssistantsPage() {
+  const url = mcpResourceUrl(await getRequestOrigin());
+
+  return (
+    <DocsGuide
+      namespace="docs.staff.aiAssistants"
+      sections={SECTIONS}
+      beforeSteps={{ connect: <ConnectorUrlField url={url} /> }}
+    />
+  );
 }

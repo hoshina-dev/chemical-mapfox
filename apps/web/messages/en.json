@@ -1647,10 +1647,11 @@
         "sections": {
           "connect": {
             "heading": "Add Claude or ChatGPT",
-            "body": "Lab staff can work from Claude (claude.ai) or ChatGPT by adding this site as a custom connector. The URL to add is this site’s address with /api/mcp at the end.\n\nOnly lab staff can connect. On a Claude Team or Enterprise workspace, an owner can add the connector for everyone. On ChatGPT Business or Enterprise, an admin can publish it.\n\nPrefer plans that exclude conversations from training — experiment data is client data. Vendor menus change; check their current documentation if a path below does not match.",
+            "body": "Lab staff can work from Claude (claude.ai) or ChatGPT by adding this site as a custom connector.\n\nOnly lab staff can connect. On a Claude Team or Enterprise workspace, an owner can add the connector for everyone. On ChatGPT Business or Enterprise, an admin can publish it.\n\nPrefer plans that exclude conversations from training — experiment data is client data. Vendor menus change; check their current documentation if a path below does not match.",
+            "urlLabel": "Connector URL",
             "steps": [
-              "In Claude, go to Settings → Connectors → Add custom connector and paste the /api/mcp URL.",
-              "In ChatGPT, enable Developer mode, then go to Settings → Apps → Create with the same URL.",
+              "In Claude, go to Settings → Connectors → Add custom connector and paste the connector URL above.",
+              "In ChatGPT, enable Developer mode, then go to Settings → Apps → Create and paste the connector URL above.",
               "Choose Connect."
             ]
           },

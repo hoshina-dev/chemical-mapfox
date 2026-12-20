@@ -1647,10 +1647,11 @@
         "sections": {
           "connect": {
             "heading": "Dodaj Claude lub ChatGPT",
-            "body": "Personel laboratorium może pracować z poziomu Claude (claude.ai) lub ChatGPT, dodając tę witrynę jako łącznik niestandardowy. Adres URL do dodania to adres tej witryny z /api/mcp na końcu.\n\nTylko personel laboratorium może się połączyć. W planie Claude Team lub Enterprise właściciel przestrzeni może dodać łącznik dla wszystkich. W ChatGPT Business lub Enterprise administrator może go opublikować.\n\nWybieraj plany, które wykluczają rozmowy z treningu modeli — dane eksperymentów to dane klienta. Nazwy menu u dostawców się zmieniają; sprawdź ich aktualną dokumentację, jeśli ścieżka poniżej nie pasuje.",
+            "body": "Personel laboratorium może pracować z poziomu Claude (claude.ai) lub ChatGPT, dodając tę witrynę jako łącznik niestandardowy.\n\nTylko personel laboratorium może się połączyć. W planie Claude Team lub Enterprise właściciel przestrzeni może dodać łącznik dla wszystkich. W ChatGPT Business lub Enterprise administrator może go opublikować.\n\nWybieraj plany, które wykluczają rozmowy z treningu modeli — dane eksperymentów to dane klienta. Nazwy menu u dostawców się zmieniają; sprawdź ich aktualną dokumentację, jeśli ścieżka poniżej nie pasuje.",
+            "urlLabel": "Adres URL łącznika",
             "steps": [
-              "W Claude otwórz Settings → Connectors → Add custom connector i wklej adres URL /api/mcp.",
-              "W ChatGPT włącz Developer mode, a następnie Settings → Apps → Create z tym samym adresem URL.",
+              "W Claude otwórz Settings → Connectors → Add custom connector i wklej powyższy adres URL łącznika.",
+              "W ChatGPT włącz Developer mode, a następnie Settings → Apps → Create i wklej powyższy adres URL łącznika.",
               "Wybierz Connect."
             ]
           },

@@ -1,5 +1,6 @@
 import { List, ListItem, Stack, Text, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 
 import { DocsFigure } from "@/components/docs/DocsFigure";
 import { GUIDE_SECTION_FIGURES } from "@/lib/docs/screenshots";
@@ -20,9 +21,11 @@ function paragraphs(body: string) {
 export async function DocsGuide({
   namespace,
   sections,
+  beforeSteps,
 }: {
   namespace: string;
   sections: readonly string[];
+  beforeSteps?: Record<string, ReactNode>;
 }) {
   const t = await getTranslations(namespace);
   const figures = GUIDE_SECTION_FIGURES[namespace] ?? {};
@@ -53,6 +56,7 @@ export async function DocsGuide({
             {paragraphs(t(`sections.${key}.body`)).map((paragraph) => (
               <Text key={paragraph.slice(0, 48)}>{paragraph}</Text>
             ))}
+            {beforeSteps?.[key]}
             {steps ? (
               <List type="ordered" spacing="xs" withPadding>
                 {steps.map((step) => (
