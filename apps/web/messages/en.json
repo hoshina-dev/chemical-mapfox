@@ -356,12 +356,27 @@
       "titleFallback": "Experiment",
       "someDetailsUnavailableTitle": "Some details unavailable",
       "noDetailsTitle": "No details yet",
-      "noDetailsBody": "No details available yet. Your entries and results appear here once the lab begins work on this experiment.",
+      "noDetailsBody": "No details available yet. Results appear here once the report is published.",
       "lifecycle": "Lifecycle",
       "closedReason": "Closed reason: {reason}",
-      "details": "Details",
-      "reportStatus": "Report status",
-      "reportGenerated": "Report generated",
+      "progress": {
+        "requested": "Your request has been received. Results will appear here once the report is published.",
+        "received": "Sample received. Analysis has not started yet.",
+        "inProgress": "Analysis in progress. Results will appear here once the report is published.",
+        "cancelled": "This request was cancelled."
+      },
+      "methods": {
+        "title": "Requested methods",
+        "notStarted": "Not started",
+        "inProgress": "In progress"
+      },
+      "results": {
+        "title": "Results",
+        "method": "Test / Method",
+        "result": "Result",
+        "unit": "Unit",
+        "unavailable": "The results could not be loaded. The report PDF has them."
+      },
       "stages": {
         "created": "Created",
         "sampleReceived": "Sample received",

@@ -400,6 +400,39 @@ function event(
   });
 }
 
+// A calculation result as the report prints it: text as is, a number as written with a
+// decimal comma; anything else prints "" (experiment-manager's resultText).
+function resultText(v: unknown): string {
+  if (typeof v === "string") return v;
+  const raw = JSON.stringify(v ?? null);
+  return /^-?\d/.test(raw) ? raw.replace(".", ",") : "";
+}
+
+/**
+ * A report_published event's data: the results table the PDF prints, one section per
+ * method of the sample's report form that the ticket has, rows whose result its
+ * experiment calculated (experiment-manager's collectReport, in report-form order).
+ */
+function publishedReport(t: StTicket): Json {
+  const form = sampleType(t.sampleTypeId).reportForm;
+  const sections = [];
+  for (const sec of (form?.sections ?? []) as {
+    template: string;
+    rows: { result: string; label?: string; unit?: string }[];
+  }[]) {
+    const e = t.experiments.find((x) => x.experimentTemplateId === sec.template);
+    if (!e) continue;
+    const tpl = store.templates.find((x) => x.id === sec.template);
+    const calcs = (e.context.calculations ?? {}) as Record<string, { result?: unknown }>;
+    const rows = sec.rows
+      .filter((r) => r.result in calcs)
+      .map((r) => ({ label: r.label ?? "", value: resultText(calcs[r.result]?.result), unit: r.unit ?? "" }));
+    if (rows.length > 0)
+      sections.push({ name: tpl?.name ?? e.templateName, norm: tpl?.description ?? "", rows });
+  }
+  return { report: { sections } };
+}
+
 /** A ticket built through the real state machine's timestamps. */
 export function seedTicket(input: SeedTicketInput): StTicket {
   const st = seedSampleType(input.sampleTypeName ?? "Coal");
@@ -459,7 +492,7 @@ export function seedTicket(input: SeedTicketInput): StTicket {
     ...(input.sampleAnswers ? { sampleAnswers: input.sampleAnswers } : {}),
   });
   if (input.reportPublished)
-    event(ticket, "ticket.report_published", input.requesterUserId, null);
+    event(ticket, "ticket.report_published", input.requesterUserId, null, publishedReport(ticket));
   store.tickets.push(ticket);
   return ticket;
 }
@@ -951,7 +984,7 @@ async function tickets(ctx: StubContext, actor: string): Promise<boolean> {
       if (status !== "COMPLETED" && status !== "CLOSED")
         throw conflict("ticket is not completed");
       touch();
-      event(t, "ticket.report_published", actor, null);
+      event(t, "ticket.report_published", actor, null, publishedReport(t));
       if (status === "COMPLETED") {
         // The first publish closes the ticket; later ones issue an updated version.
         t.closedAt = now();

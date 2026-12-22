@@ -356,12 +356,27 @@
       "titleFallback": "Eksperyment",
       "someDetailsUnavailableTitle": "Niektóre szczegóły są niedostępne",
       "noDetailsTitle": "Brak szczegółów",
-      "noDetailsBody": "Brak dostępnych szczegółów. Twoje wpisy i wyniki pojawią się tutaj, gdy laboratorium rozpocznie pracę nad tym eksperymentem.",
+      "noDetailsBody": "Brak dostępnych szczegółów. Wyniki pojawią się tutaj po opublikowaniu sprawozdania.",
       "lifecycle": "Cykl życia",
       "closedReason": "Powód zamknięcia: {reason}",
-      "details": "Szczegóły",
-      "reportStatus": "Status raportu",
-      "reportGenerated": "Raport wygenerowano",
+      "progress": {
+        "requested": "Zlecenie zostało przyjęte. Wyniki pojawią się tutaj po opublikowaniu sprawozdania.",
+        "received": "Próbka została przyjęta. Analizy jeszcze się nie rozpoczęły.",
+        "inProgress": "Analizy w toku. Wyniki pojawią się tutaj po opublikowaniu sprawozdania.",
+        "cancelled": "To zlecenie zostało anulowane."
+      },
+      "methods": {
+        "title": "Zlecone metody",
+        "notStarted": "Nie rozpoczęto",
+        "inProgress": "W toku"
+      },
+      "results": {
+        "title": "Wyniki",
+        "method": "Rodzaj badania / Metoda",
+        "result": "Wynik",
+        "unit": "Jednostka",
+        "unavailable": "Nie udało się wczytać wyników. Znajdują się one w sprawozdaniu PDF."
+      },
       "stages": {
         "created": "Utworzono",
         "sampleReceived": "Próbka przyjęta",
