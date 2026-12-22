@@ -1,4 +1,4 @@
-import { Stack, Text, Title } from "@mantine/core";
+import { Code, Stack, Text, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -8,7 +8,15 @@ import { StandardsCardExample } from "./StandardsCardExample";
 // The messages keep the guide shape (sections.{key}.heading/body): the AI assistant reads them as text.
 
 /** One special id: the id as its heading, then its paragraphs, each followed by its example. */
-function SpecialId({ heading, body, examples }: { heading: string; body: string; examples: ReactNode[] }) {
+function SpecialId({
+  heading,
+  body,
+  examples,
+}: {
+  heading: string;
+  body: string;
+  examples: ReactNode[];
+}) {
   return (
     <Stack gap="sm" component="section">
       <Title order={4} fs="italic">
@@ -43,9 +51,25 @@ export default async function StaffDocsSpecialIdsPage() {
         <SpecialId
           heading={t("sections.standard.heading")}
           body={t("sections.standard.body")}
-          examples={[<StandardQuestionExample key="question" />, <StandardsCardExample key="card" />]}
+          examples={[
+            <StandardQuestionExample key="question" />,
+            <StandardsCardExample key="card" />,
+          ]}
         />
-        <SpecialId heading={t("sections.standardRange.heading")} body={t("sections.standardRange.body")} examples={[]} />
+        <SpecialId
+          heading={t("sections.accredited.heading")}
+          body={t("sections.accredited.body")}
+          examples={[
+            <Code key="range" block>
+              {"0.10 <= siarka_analityczna <= 2.50"}
+            </Code>,
+            <Code key="standard" block>
+              {
+                "values['standard'] in ('PN-G-04584:2001', 'ISO 19579:2006') and 0.10 <= siarka_analityczna <= 2.50"
+              }
+            </Code>,
+          ]}
+        />
       </Stack>
     </Stack>
   );

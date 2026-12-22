@@ -976,7 +976,8 @@
       "helpMath": "math module (e.g. math.sqrt, math.pi)",
       "helpBuiltins": "Builtins: round, abs, min, max, sum, len, zip, mean, median, stdev",
       "helpMultiline": "You can write multiple lines: the final line is used as the result, or assign it to a result variable. Dunder (__) access is rejected by the backend.",
-      "done": "Done"
+      "done": "Done",
+      "specialAccredited": "Special id: the report prints NA after the method's name when this is false (the result is outside the accredited range)."
     },
     "collapsible": {
       "collapse": "Collapse ↑",
@@ -1719,9 +1720,9 @@
             "heading": "standard",
             "body": "In a method's client form: ID standard, Type Dropdown (text values). The client chooses the standard the method is tested by; give it one option per accredited standard and the usual one as the default.\n\nThe report prints the client's choice (or the default) under the method's name. Before publishing, staff can change it on the report page, or clear it to print none:"
           },
-          "standardRange": {
-            "heading": "standard_range",
-            "body": "Coming soon."
+          "accredited": {
+            "heading": "accredited",
+            "body": "A method's calculation named accredited, returning true or false: whether the result is within the accredited range. When it is false, the report prints NA after the method's name; true, or no such calculation, prints none. Write the accredited range from the scope of accreditation into it, comparing the result the report prints:\n\nIt may also check the standard, when only some of the method's standards are accredited:"
           }
         },
         "example": {

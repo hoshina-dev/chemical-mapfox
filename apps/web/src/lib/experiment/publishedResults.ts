@@ -13,6 +13,8 @@ export interface PublishedRow {
 export interface PublishedSection {
   name: string;
   norm: string;
+  /** Outside the accredited range: NA after the name. */
+  na: boolean;
   rows: PublishedRow[];
 }
 
@@ -32,6 +34,7 @@ export function publishedSections(events: TicketEvent[]): PublishedSection[] | n
   return sections.map((s) => ({
     name: text(s?.name),
     norm: text(s?.norm),
+    na: s?.na === true,
     rows: (Array.isArray(s?.rows) ? s.rows : []).map((r: Record<string, unknown>) => ({
       label: text(r?.label),
       value: text(r?.value),

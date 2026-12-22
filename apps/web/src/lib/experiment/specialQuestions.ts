@@ -4,6 +4,15 @@ import type { FormDoc, Question } from "@repo/forms";
 // special_questions.go). The global client questions (client_*) are in sampleForm.ts;
 // these are the ones staff add to a method's client form.
 
+/**
+ * A method's special calculation: true/false, whether its result is within the
+ * accredited range. false prints NA after the method's name on the report.
+ */
+export const ACCREDITED_CALCULATION = "accredited";
+
+export const isAccreditedCalculation = (name: string | null | undefined) =>
+  name?.trim() === ACCREDITED_CALCULATION;
+
 /** The standard the client asks a method to be tested by. */
 export const STANDARD_QUESTION_ID = "standard";
 

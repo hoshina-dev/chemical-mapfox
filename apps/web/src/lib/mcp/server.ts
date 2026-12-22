@@ -70,8 +70,9 @@ Read staff/onboarding and list_samples, then list_templates for the intended
 specimen. Prefer the exact local catalogue name and its sampleId over an English
 translation or a generic near match. Clarify if multiple specimens still fit.
 Question ids are unique snake_case across both forms. Some ids are special: the
-report prints their answers. Read staff/special-ids before adding a standard to a
-method (its clientForm question \`standard\`, a select-string). For paired readings with
+report reads them. Read staff/special-ids before adding a standard to a method (its
+clientForm question \`standard\`, a select-string) or its accredited range (the
+calculation \`accredited\`, true/false; false prints NA after the method's name). For paired readings with
 a repeatability limit and a reported average, read staff/dish-runs. Author
 labForm.dishRun, and let onboard_template generate the accepted pair and report
 formulas. Read the saved method back using get_template. A successful save has

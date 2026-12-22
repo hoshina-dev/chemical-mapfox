@@ -31,12 +31,7 @@ import {
 
 import { checkboxProps, numberProps, textProps } from "./fieldProps";
 import { OptionsEditor } from "./OptionsEditor";
-
-// A special id (e.g. `standard`): its id and type fields and its note share this colour.
-const SPECIAL_COLOR = "teal.7";
-const specialField = {
-  input: { borderColor: "var(--mantine-color-teal-7)", borderWidth: 2, color: "var(--mantine-color-teal-7)", fontWeight: 600 },
-};
+import { SPECIAL_COLOR, specialField } from "./special";
 
 interface QuestionEditorProps {
   form: UseFormReturnType<FormDraft>;

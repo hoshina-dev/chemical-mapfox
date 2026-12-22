@@ -4,12 +4,13 @@ import { Fragment } from "react";
 
 import type { PublishedSection } from "@/lib/experiment/publishedResults";
 
-/** The method's name with its norm (standard) under it, as the PDF prints them. */
-function MethodName({ name, norm }: { name: string; norm: string }) {
+/** The method's name (NA after it when not accredited) with its norm (standard) under it, as the PDF prints them. */
+function MethodName({ name, norm, na }: { name: string; norm: string; na: boolean }) {
   return (
     <>
       <Text fz="sm" fw={500}>
         {name}
+        {na && <sup>NA</sup>}
       </Text>
       {norm && (
         <Text fz="xs" c="dimmed">
@@ -47,7 +48,7 @@ export function ResultsTable({ sections }: { sections: PublishedSection[] }) {
               return s.rows.length === 1 && only ? (
                 <TableTr key={i}>
                   <TableTd>
-                    <MethodName name={s.name} norm={s.norm} />
+                    <MethodName name={s.name} norm={s.norm} na={s.na} />
                   </TableTd>
                   <TableTd ta="center">{only.value}</TableTd>
                   <TableTd ta="center">{only.unit}</TableTd>
@@ -56,7 +57,7 @@ export function ResultsTable({ sections }: { sections: PublishedSection[] }) {
                 <Fragment key={i}>
                   <TableTr bg="gray.0">
                     <TableTd colSpan={3}>
-                      <MethodName name={s.name} norm={s.norm} />
+                      <MethodName name={s.name} norm={s.norm} na={s.na} />
                     </TableTd>
                   </TableTr>
                   {s.rows.map((r, j) => (

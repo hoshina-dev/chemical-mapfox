@@ -976,7 +976,8 @@
       "helpMath": "moduł math (np. math.sqrt, math.pi)",
       "helpBuiltins": "Funkcje wbudowane: round, abs, min, max, sum, len, zip, mean, median, stdev",
       "helpMultiline": "Możesz pisać w wielu wierszach: ostatni wiersz jest używany jako wynik lub przypisz go do zmiennej result. Dostęp do dunder (__) jest odrzucany przez backend.",
-      "done": "Gotowe"
+      "done": "Gotowe",
+      "specialAccredited": "Specjalne ID: gdy wynik to false (poza zakresem akredytacji), sprawozdanie drukuje NA po nazwie metody."
     },
     "collapsible": {
       "collapse": "Zwiń ↑",
@@ -1719,9 +1720,9 @@
             "heading": "standard",
             "body": "W formularzu klienta metody: ID standard, Typ Lista rozwijana (wartości tekstowe). Klient wybiera normę, według której wykonać badanie; dodaj po jednej opcji na każdą akredytowaną normę, a zwykle stosowaną ustaw jako domyślną.\n\nSprawozdanie drukuje wybór klienta (lub domyślną) pod nazwą metody. Przed publikacją personel może go zmienić na stronie sprawozdania albo wyczyścić, aby nie drukować żadnej:"
           },
-          "standardRange": {
-            "heading": "standard_range",
-            "body": "Wkrótce."
+          "accredited": {
+            "heading": "accredited",
+            "body": "Obliczenie metody o nazwie accredited, zwracające true lub false: czy wynik mieści się w zakresie akredytacji. Gdy to false, sprawozdanie drukuje NA po nazwie metody; true albo brak takiego obliczenia nie drukuje nic. Wpisz w nie zakres z zakresu akredytacji, porównując wynik drukowany w sprawozdaniu:\n\nMoże też sprawdzać normę, gdy tylko część norm metody jest akredytowana:"
           }
         },
         "example": {
