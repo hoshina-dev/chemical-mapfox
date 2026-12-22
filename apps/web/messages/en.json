@@ -502,6 +502,10 @@
         "PENDING": "Not started",
         "IN_PROGRESS": "In progress",
         "FINISHED": "Finished"
+      },
+      "sampleNumbers": {
+        "reportNumber": "Report number",
+        "orderNumber": "Order number"
       }
     },
     "startExperiment": {

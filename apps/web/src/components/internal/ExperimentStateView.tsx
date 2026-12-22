@@ -17,6 +17,7 @@ import {
 } from "@mantine/core";
 import { FormRenderer } from "@repo/forms";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import type { SessionUser } from "@/lib/auth/definitions";
 import type { ExperimentState } from "@/lib/experiment/templates";
@@ -41,9 +42,12 @@ function formatResult(result: unknown): string {
 export function ExperimentStateView({
   state,
   editable,
+  labFormAside,
 }: {
   state: ExperimentState;
   editable?: EditableConfig;
+  /** Shown beside the lab form's title (the ticket's sample numbers). */
+  labFormAside?: ReactNode;
 }) {
   const t = useTranslations("staff.experimentState");
   const { template } = state;
@@ -87,6 +91,7 @@ export function ExperimentStateView({
               initialValues={state.values}
               currentUser={editable.currentUser}
               canSubmit={editable.canSubmit}
+              titleAside={labFormAside}
             />
           ) : (
             <Card withBorder radius="md" padding="lg" className={readable.readable}>
@@ -96,6 +101,7 @@ export function ExperimentStateView({
                   technician's editor exactly. */}
               <FormRenderer
                 doc={template.labForm}
+                titleAside={labFormAside}
                 initialValues={state.values}
                 readOnly
                 fillDefaults={false}

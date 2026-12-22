@@ -1,8 +1,9 @@
 "use client";
 
-import { Box, Stack, Text, Title, Tooltip } from "@mantine/core";
+import { Box, Group, Stack, Text, Title, Tooltip } from "@mantine/core";
 import type { AnswerValue, FormAnswers, FormDoc } from "@repo/forms";
 import { QuestionField, RepeatableGroupField } from "@repo/forms";
+import type { ReactNode } from "react";
 
 import { UserAvatar } from "@/components/UserAvatar";
 import type { LockMap, PresenceEntry } from "@/lib/collab/events";
@@ -11,6 +12,8 @@ import readable from "../readableFields.module.css";
 
 export interface CollaborativeFormRendererProps {
   doc: FormDoc;
+  /** Shown beside the form's title (right-aligned; wraps under it on narrow screens). */
+  titleAside?: ReactNode;
   values: FormAnswers;
   /** field (question id) → owning connectionId */
   locks: LockMap;
@@ -38,6 +41,7 @@ export interface CollaborativeFormRendererProps {
  */
 export function CollaborativeFormRenderer({
   doc,
+  titleAside,
   values,
   locks,
   editorsByConnection,
@@ -49,14 +53,17 @@ export function CollaborativeFormRenderer({
 }: CollaborativeFormRendererProps) {
   return (
     <Stack component="form" gap="md" onSubmit={(e) => e.preventDefault()}>
-      <div>
-        <Title order={3}>{doc.name}</Title>
-        {doc.description && (
-          <Text c="dimmed" size="sm">
-            {doc.description}
-          </Text>
-        )}
-      </div>
+      <Group justify="space-between" align="flex-start" gap="md">
+        <div>
+          <Title order={3}>{doc.name}</Title>
+          {doc.description && (
+            <Text c="dimmed" size="sm">
+              {doc.description}
+            </Text>
+          )}
+        </div>
+        {titleAside}
+      </Group>
 
       {doc.questions.map((q) => {
         const owner = locks[q.id];

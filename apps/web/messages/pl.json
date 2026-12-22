@@ -502,6 +502,10 @@
         "PENDING": "Nierozpoczęta",
         "IN_PROGRESS": "W toku",
         "FINISHED": "Zakończona"
+      },
+      "sampleNumbers": {
+        "reportNumber": "Numer sprawozdania",
+        "orderNumber": "Numer zlecenia"
       }
     },
     "startExperiment": {
