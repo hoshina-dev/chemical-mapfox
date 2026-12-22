@@ -2,7 +2,6 @@
 
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Card,
@@ -25,13 +24,16 @@ import { publishReportAction } from "@/app/actions/experiment";
 import { ReportPdfPreview } from "@/components/experiment/report/ReportPdfPreview";
 import { ReportSources } from "@/components/experiment/report/ReportSources";
 import { LinkButton } from "@/components/links";
+import { HintInput } from "@/components/internal/HintInput";
+import { type ReportMethod, ReportStandardsCard } from "@/components/internal/ReportStandardsCard";
 import type { ReportHeader } from "@/lib/experiment-manager/client";
 import type { Hint, ReportHints } from "@/lib/staff/reportHints";
 
 /** As experiment-manager allows: the Zleceniodawca cell has room for no more. */
 const MAX_ADDRESS_LINES = 4;
 
-type TextKey = keyof Omit<ReportHeader, "client">;
+type TextKey = keyof Omit<ReportHeader, "client" | "standards">;
+
 
 /**
  * The report header staff fill in before publishing, beside a preview of the report it
@@ -46,6 +48,7 @@ export function ReportHeaderForm({
   published,
   requester,
   hasClientInfo,
+  methods,
   previewUrl,
   workspaceHref,
 }: {
@@ -62,6 +65,8 @@ export function ReportHeaderForm({
   requester: string;
   /** Whether the client answered any of the sample questions the report prints. */
   hasClientInfo: boolean;
+  /** The requested methods, in report order: each one's standard is editable here. */
+  methods: ReportMethod[];
   previewUrl: string;
   workspaceHref: string;
 }) {
@@ -263,6 +268,15 @@ export function ReportHeaderForm({
             </Stack>
           </Card>
 
+          <ReportStandardsCard
+            methods={methods}
+            values={header.standards ?? {}}
+            onChange={(templateId, value) =>
+              setHeader((h) => ({ ...h, standards: { ...h.standards, [templateId]: value } }))
+            }
+            inputEvents={spot}
+          />
+
           <Card withBorder radius="md" padding="lg">
             <Stack gap="sm">
               <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
@@ -298,49 +312,5 @@ export function ReportHeaderForm({
         </Stack>
       </Grid.Col>
     </Grid>
-  );
-}
-
-/**
- * A text field with a dropdown of suggested values, each shown with where it came from.
- * The dropdown always lists every value, not only ones matching what is typed.
- */
-function HintInput({
-  label,
-  value,
-  onChange,
-  hints,
-  maxLength,
-  required,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  hints: Hint[];
-  maxLength: number;
-  required?: boolean;
-}) {
-  const sources = new Map(hints.map((h) => [h.value, h.sources]));
-  return (
-    <Autocomplete
-      label={label}
-      value={value}
-      onChange={onChange}
-      data={hints.map((h) => h.value)}
-      filter={({ options }) => options}
-      maxLength={maxLength}
-      withAsterisk={required}
-      maxDropdownHeight={240}
-      renderOption={({ option }) => (
-        <Stack gap={0}>
-          <Text size="sm">{option.value}</Text>
-          {(sources.get(option.value) ?? []).length > 0 && (
-            <Text size="xs" c="dimmed">
-              {sources.get(option.value)?.join(" · ")}
-            </Text>
-          )}
-        </Stack>
-      )}
-    />
   );
 }

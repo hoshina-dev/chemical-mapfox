@@ -156,7 +156,11 @@ export function ReportPdfPreview({
   }, [doc, page, width]);
 
   // staff choose the page; a row on another page is simply not outlined
-  const target = highlight ? boxes.find((b) => b.key === highlight) : undefined;
+  // a method id outlines its heading, or its one row when it prints a single result
+  const target = highlight
+    ? (boxes.find((b) => b.key === highlight) ??
+      (highlight.includes(":") ? undefined : boxes.find((b) => b.key.startsWith(`${highlight}:`))))
+    : undefined;
   const heading = highlight?.includes(":")
     ? boxes.find((b) => b.key === highlight.split(":")[0])
     : undefined;

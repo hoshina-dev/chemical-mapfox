@@ -20,6 +20,7 @@ export const STAFF_DOC_GUIDES: readonly DocsNavItem[] = [
   { href: staffDocsPath("finalize"), key: "finalize" },
   { href: staffDocsPath("onboarding"), key: "onboarding" },
   { href: staffDocsPath("templates"), key: "templates" },
+  { href: staffDocsPath("special-ids"), key: "specialIds" },
   { href: staffDocsPath("pdf-report"), key: "pdfReport" },
   { href: staffDocsPath("ai-assistants"), key: "aiAssistants" },
   { href: staffDocsPath("components"), key: "components" },

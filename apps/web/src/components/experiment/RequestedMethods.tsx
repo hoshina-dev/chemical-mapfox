@@ -6,7 +6,7 @@ import type { ExperimentStatus } from "@/lib/experiment-manager/client";
 export interface RequestedMethod {
   id: string;
   name: string;
-  /** The method's standard (its description); empty when it has none. */
+  /** The standard the client chose; empty when the method asks none. */
   norm: string;
   status: ExperimentStatus;
 }

@@ -533,6 +533,11 @@ export interface ReportHeader {
   /** Autoryzował: who authorizes the report, and their role. */
   authorizedBy?: string;
   authorizedRole?: string;
+  /**
+   * The standard printed under each method (keyed by experiment template id); blank
+   * prints none, a method left out the client's choice (or the dropdown's default).
+   */
+  standards?: Record<string, string>;
 }
 
 /**

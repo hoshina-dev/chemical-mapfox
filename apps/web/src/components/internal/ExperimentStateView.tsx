@@ -20,6 +20,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import type { SessionUser } from "@/lib/auth/definitions";
+import { experimentStandard, STANDARD_QUESTION_ID } from "@/lib/experiment/specialQuestions";
 import type { ExperimentState } from "@/lib/experiment/templates";
 
 import { LabFormEditor } from "./collab/LabFormEditor";
@@ -43,16 +44,23 @@ export function ExperimentStateView({
   state,
   editable,
   labFormAside,
+  methodName,
 }: {
   state: ExperimentState;
   editable?: EditableConfig;
   /** Shown beside the lab form's title (the ticket's sample numbers). */
   labFormAside?: ReactNode;
+  /** Captions the method's client card (the sample-wide answers have their own card). */
+  methodName?: string;
 }) {
   const t = useTranslations("staff.experimentState");
   const { template } = state;
   const calculations = Object.entries(template.calculations);
   const hasClientForm = template.clientForm.questions.length > 0;
+  // the standard the method is tested by: the client's answer, else the dropdown's
+  // default (a request made without one still has it, as the report prints)
+  const standard = experimentStandard({ clientForm: template.clientForm, values: state.values });
+  const clientValues = standard ? { ...state.values, [STANDARD_QUESTION_ID]: standard } : state.values;
 
   return (
     <Stack gap="lg">
@@ -60,6 +68,26 @@ export function ExperimentStateView({
         <Text size="sm" c="orange">
           {t("invalidSchema")}
         </Text>
+      )}
+
+      {/* What the client asked for this method (its standard among it): first, above the
+          lab work, so staff read it before they start. */}
+      {hasClientForm && (
+        <Card withBorder radius="md" padding="lg" className={readable.readable}>
+          <Stack gap="sm">
+            {methodName && (
+              <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+                {t("methodRequest", { method: methodName })}
+              </Text>
+            )}
+            <FormRenderer
+              doc={template.clientForm}
+              initialValues={clientValues}
+              readOnly
+              fillDefaults={false}
+            />
+          </Stack>
+        </Card>
       )}
 
       <Tabs defaultValue="lab">
@@ -76,9 +104,6 @@ export function ExperimentStateView({
             >
               {t("tabs.calculations")}
             </Tabs.Tab>
-          )}
-          {hasClientForm && (
-            <Tabs.Tab value="client">{t("tabs.client")}</Tabs.Tab>
           )}
         </Tabs.List>
 
@@ -110,18 +135,6 @@ export function ExperimentStateView({
           )}
         </Tabs.Panel>
 
-        {hasClientForm && (
-          <Tabs.Panel value="client" pt="lg">
-            <Card withBorder radius="md" padding="lg" className={readable.readable}>
-              <FormRenderer
-                doc={template.clientForm}
-                initialValues={state.values}
-                readOnly
-                fillDefaults={false}
-              />
-            </Card>
-          </Tabs.Panel>
-        )}
 
         {calculations.length > 0 && (
           <Tabs.Panel value="calculations" pt="lg">

@@ -34,8 +34,9 @@ import {
 import { StatusChip } from "@/components/status/StatusChip";
 import { getRequestOrigin } from "@/lib/http/origin";
 import { getExperimentWorkspace } from "@/lib/internal/experiments";
-import { listTemplates, listTicketEvents } from "@/lib/experiment-manager/client";
+import { listTicketEvents } from "@/lib/experiment-manager/client";
 import { publishedSections, type PublishedSection } from "@/lib/experiment/publishedResults";
+import { experimentStandard } from "@/lib/experiment/specialQuestions";
 import { logHandledError } from "@/lib/log/handled";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +99,7 @@ async function MyExperimentDetailContent({
 
   // The client sees results only once the report is published: then the table the PDF
   // printed (kept in the report_published event); before, only the requested methods
-  // and their standards, never lab values.
+  // and the standards the client chose, never lab values.
   const raw = ws.raw;
   let results: PublishedSection[] | null = null;
   let resultsFailed = false;
@@ -110,19 +111,11 @@ async function MyExperimentDetailContent({
     }
     resultsFailed = results === null;
   }
-  let norms = new Map<string, string>();
-  if (raw && !results) {
-    try {
-      const templates = await listTemplates(undefined, raw.sampleTypeId);
-      norms = new Map(templates.map((tpl) => [tpl.id, tpl.description?.trim() ?? ""]));
-    } catch (error) {
-      logHandledError(error, { op: "clientResults.templates", contextId, level: "warn" });
-    }
-  }
   const methods = (raw?.experiments ?? []).map((e) => ({
     id: e.id,
     name: e.templateName,
-    norm: norms.get(e.experimentTemplateId) ?? "",
+    // the standard the client chose (blank when the method asks none)
+    norm: experimentStandard(e.context as Parameters<typeof experimentStandard>[0]),
     status: e.status,
   }));
   const progressKey =

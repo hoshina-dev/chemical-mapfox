@@ -32,6 +32,12 @@ import {
 import { checkboxProps, numberProps, textProps } from "./fieldProps";
 import { OptionsEditor } from "./OptionsEditor";
 
+// A special id (e.g. `standard`): its id and type fields and its note share this colour.
+const SPECIAL_COLOR = "teal.7";
+const specialField = {
+  input: { borderColor: "var(--mantine-color-teal-7)", borderWidth: 2, color: "var(--mantine-color-teal-7)", fontWeight: 600 },
+};
+
 interface QuestionEditorProps {
   form: UseFormReturnType<FormDraft>;
   path: string;
@@ -42,6 +48,10 @@ interface QuestionEditorProps {
   onMoveDown: () => void;
   onRemove: () => void;
   nested?: boolean;
+  /** The special `standard` question of a method's client form: marked for staff. */
+  special?: boolean;
+  /** Only the header, ID, type and label (the docs show a question this way). */
+  brief?: boolean;
 }
 
 export function QuestionEditor({
@@ -54,6 +64,8 @@ export function QuestionEditor({
   onMoveDown,
   onRemove,
   nested = false,
+  special = false,
+  brief = false,
 }: QuestionEditorProps) {
   const t = useTranslations("builder");
   // Questions default to expanded — matches the design (every question opens
@@ -154,6 +166,11 @@ export function QuestionEditor({
         </Group>
       </Group>
 
+      {special && (
+        <Text size="sm" c={SPECIAL_COLOR} fw={500} pt="xs">
+          {t("question.specialStandard")}
+        </Text>
+      )}
       <Collapse expanded={expanded} style={{ width: "100%" }}>
         <Stack gap="sm" pt="md" style={{ width: "100%" }}>
           <Group gap="sm" grow>
@@ -162,6 +179,7 @@ export function QuestionEditor({
               placeholder={t("question.idPlaceholder")}
               required
               {...textProps(form, `${path}.id`)}
+              styles={special ? specialField : undefined}
             />
             <Select
               label={t("question.type")}
@@ -173,6 +191,7 @@ export function QuestionEditor({
               value={question.type}
               onChange={(v) => v && handleTypeChange(v as QuestionType)}
               allowDeselect={false}
+              styles={special ? specialField : undefined}
             />
           </Group>
 
@@ -181,16 +200,20 @@ export function QuestionEditor({
             required
             {...textProps(form, `${path}.label`)}
           />
-          <TextInput
-            label={t("question.description")}
-            {...textProps(form, `${path}.description`)}
-          />
-          <Checkbox
-            label={t("question.requiredLabel")}
-            {...checkboxProps(form, `${path}.required`)}
-          />
+          {!brief && (
+            <>
+              <TextInput
+                label={t("question.description")}
+                {...textProps(form, `${path}.description`)}
+              />
+              <Checkbox
+                label={t("question.requiredLabel")}
+                {...checkboxProps(form, `${path}.required`)}
+              />
 
-          <TypeSpecificFields form={form} path={path} question={question} />
+              <TypeSpecificFields form={form} path={path} question={question} />
+            </>
+          )}
         </Stack>
       </Collapse>
     </Paper>

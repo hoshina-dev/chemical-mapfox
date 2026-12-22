@@ -44,6 +44,7 @@ Feature: Finalization — calculations and the PDF report
 
   Scenario: The requester sees the requested methods until the report is published, then its results
     Given the "Coal" report prints "purity" of "Purity" in "%"
+    And the client chose the standard "PN-TEST 1:2025" for "Purity" on "exp-001"
     And I am not signed in
     And I am signed in as "client@example.com" with password "password123"
     When I open my experiment "exp-001"
@@ -57,3 +58,4 @@ Feature: Finalization — calculations and the PDF report
     And I am signed in as "client@example.com" with password "password123"
     When I open my experiment "exp-001"
     Then I should see the result row "Purity | 90 | %"
+    And the result row "Purity" should show the standard "PN-TEST 1:2025"

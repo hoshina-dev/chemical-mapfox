@@ -521,7 +521,8 @@
       "sampleNumbers": {
         "reportNumber": "Numer sprawozdania",
         "orderNumber": "Numer zlecenia"
-      }
+      },
+      "fromClient": "Od klienta"
     },
     "startExperiment": {
       "button": "Rozpocznij eksperyment",
@@ -552,7 +553,6 @@
       "invalidSchema": "Zapisane formularze nie w pełni pasują do bieżącego schematu formularza; poniższy widok jest przybliżeniem.",
       "tabs": {
         "lab": "Formularz laboratoryjny",
-        "client": "Dane od klienta",
         "calculations": "Obliczenia"
       },
       "calculations": {
@@ -561,7 +561,8 @@
         "name": "Nazwa",
         "formula": "Wzór",
         "result": "Wynik"
-      }
+      },
+      "methodRequest": "Zlecenie klienta · {method}"
     },
     "collab": {
       "submitFailedTitle": "Nie udało się zakończyć",
@@ -782,6 +783,7 @@
       }
     },
     "reportHeader": {
+      "standards": "Normy",
       "title": "Sprawozdanie",
       "listing": "Eksperymenty",
       "notFound": "Nie znaleziono zgłoszenia.",
@@ -811,6 +813,7 @@
       "sampleType": "Badany obiekt",
       "description": "Opis próbki",
       "hint": {
+        "clientChoice": "Wybór klienta",
         "requested": "Zlecono",
         "received": "Przyjęcie próbki (QR)",
         "started": "Rozpoczęto: {method}",
@@ -880,6 +883,7 @@
       "addQuestion": "Dodaj pytanie"
     },
     "question": {
+      "specialStandard": "Specjalne ID: sprawozdanie drukuje wybór klienta jako normę tej metody (personel może ją zmienić przed publikacją).",
       "untitled": "Pytanie bez tytułu",
       "required": "wymagane",
       "moveUp": "Przenieś w górę",
@@ -1182,6 +1186,7 @@
         "onboarding": "Rejestracja próbek",
         "components": "Dokumentacja komponentów",
         "templates": "Szablony i kreator",
+        "specialIds": "Specjalne ID pytań",
         "pdfReport": "Układ raportu PDF",
         "aiAssistants": "Połącz asystenta AI"
       },
@@ -1700,6 +1705,29 @@
               "Potwierdź, jeśli zostaniesz o to poproszony."
             ]
           }
+        }
+      },
+      "specialIds": {
+        "title": "Specjalne ID pytań",
+        "subtitle": "ID pytań odczytywane przez sprawozdanie: pytanie z takim ID drukuje swoją odpowiedź w PDF.",
+        "sections": {
+          "what": {
+            "heading": "Czym jest specjalne ID",
+            "body": "Większość pytań tylko zbiera odpowiedzi. Pytanie ze specjalnym ID i właściwym typem jest też drukowane w sprawozdaniu. Kreator oznacza je na turkusowo: jego ID i Typ stają się turkusowe, a pod tytułem pojawia się notka. Jeśli nie są turkusowe, to zwykłe pytanie."
+          },
+          "standard": {
+            "heading": "standard",
+            "body": "W formularzu klienta metody: ID standard, Typ Lista rozwijana (wartości tekstowe). Klient wybiera normę, według której wykonać badanie; dodaj po jednej opcji na każdą akredytowaną normę, a zwykle stosowaną ustaw jako domyślną.\n\nSprawozdanie drukuje wybór klienta (lub domyślną) pod nazwą metody. Przed publikacją personel może go zmienić na stronie sprawozdania albo wyczyścić, aby nie drukować żadnej:"
+          },
+          "standardRange": {
+            "heading": "standard_range",
+            "body": "Wkrótce."
+          }
+        },
+        "example": {
+          "label": "Norma badania",
+          "description": "Wybierz normę, według której laboratorium wykona badanie. Jeśli nie masz pewności, zostaw domyślną.",
+          "method": "Siarka całkowita"
         }
       }
     },

@@ -46,8 +46,23 @@ Given(
     const st = seedSampleType(sample);
     const tpl = findTemplate(method);
     assert.ok(tpl && tpl.sampleTypeId === st.id, `no method "${method}" on "${sample}"`);
-    tpl.description = "PN-TEST 1:2025";
     st.reportForm = { sections: [{ template: tpl.id, rows: [{ result, unit }] }] };
+  },
+);
+
+Given(
+  "the client chose the standard {string} for {string} on {string}",
+  function (standard: string, method: string, contextId: string) {
+    const e = findTicket(contextId)?.experiments.find((x) => x.templateName === method);
+    assert.ok(e, `no method "${method}" on "${contextId}"`);
+    e.context.clientForm = {
+      name: "Client form",
+      questions: [{
+        id: "standard", type: "select-string", label: "Norma badania", required: true,
+        config: { options: [{ label: "PN-TEST 0:2020", value: "PN-TEST 0:2020" }, { label: standard, value: standard }], default: "PN-TEST 0:2020" },
+      }],
+    };
+    e.context.values = { ...(e.context.values as Record<string, unknown>), standard };
   },
 );
 
@@ -135,6 +150,14 @@ Then(
     await row.first().waitFor({ state: "visible", timeout: 15_000 });
     const texts = await row.first().getByRole("cell").allInnerTexts();
     assert.deepEqual(texts.map((t) => t.trim()).slice(1), rest);
+  },
+);
+
+Then(
+  "the result row {string} should show the standard {string}",
+  async function (this: ChemFoxWorld, method: string, standard: string) {
+    const cell = this.page.getByRole("row").filter({ hasText: method }).first().getByRole("cell").first();
+    assert.match(await cell.innerText(), new RegExp(`${method}\\s+${standard.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   },
 );
 
