@@ -4,7 +4,7 @@ import { Given, Then, When } from "@cucumber/cucumber";
 
 import { clickUntil, waitForHydration } from "../support/interactions.js";
 import { runtime } from "../support/runtime.js";
-import { findTicket } from "../support/stub/modules/experiment-manager.js";
+import { findTemplate, findTicket, seedSampleType } from "../support/stub/modules/experiment-manager.js";
 import { seedTicketFor } from "../support/tickets.js";
 import type { ChemFoxWorld } from "../support/world.js";
 
@@ -37,6 +37,32 @@ Given(
         },
       ],
     });
+  },
+);
+
+Given(
+  "the {string} report prints {string} of {string} in {string}",
+  function (sample: string, result: string, method: string, unit: string) {
+    const st = seedSampleType(sample);
+    const tpl = findTemplate(method);
+    assert.ok(tpl && tpl.sampleTypeId === st.id, `no method "${method}" on "${sample}"`);
+    st.reportForm = { sections: [{ template: tpl.id, rows: [{ result, unit }] }] };
+  },
+);
+
+Given(
+  "the client chose the standard {string} for {string} on {string}",
+  function (standard: string, method: string, contextId: string) {
+    const e = findTicket(contextId)?.experiments.find((x) => x.templateName === method);
+    assert.ok(e, `no method "${method}" on "${contextId}"`);
+    e.context.clientForm = {
+      name: "Client form",
+      questions: [{
+        id: "standard", type: "select-string", label: "Norma badania", required: true,
+        config: { options: [{ label: "PN-TEST 0:2020", value: "PN-TEST 0:2020" }, { label: standard, value: standard }], default: "PN-TEST 0:2020" },
+      }],
+    };
+    e.context.values = { ...(e.context.values as Record<string, unknown>), standard };
   },
 );
 
@@ -92,6 +118,46 @@ Then(
       | Record<string, { result: unknown }>
       | undefined;
     assert.equal(JSON.stringify(calcs?.[key]?.result), value);
+  },
+);
+
+When(
+  "I open my experiment {string}",
+  async function (this: ChemFoxWorld, contextId: string) {
+    await this.goto(`/experiment/listing/${contextId}`);
+    await this.page
+      .getByRole("heading", { name: "Coal proximate analysis" })
+      .waitFor({ state: "visible", timeout: 30_000 });
+  },
+);
+
+Then(
+  "I should see the method {string} with its standard {string}, still in progress",
+  async function (this: ChemFoxWorld, method: string, standard: string) {
+    for (const text of ["Requested methods", method, standard, "In progress"])
+      await this.page.getByText(text, { exact: true }).first().waitFor({ state: "visible", timeout: 15_000 });
+    // no lab work before the report is published
+    assert.equal(await this.page.getByText("Pure mass (g)").count(), 0);
+    assert.equal(await this.page.getByRole("tab", { name: /Calculations/ }).count(), 0);
+  },
+);
+
+Then(
+  "I should see the result row {string}",
+  async function (this: ChemFoxWorld, cells: string) {
+    const [method, ...rest] = cells.split(" | ");
+    const row = this.page.getByRole("row").filter({ hasText: method });
+    await row.first().waitFor({ state: "visible", timeout: 15_000 });
+    const texts = await row.first().getByRole("cell").allInnerTexts();
+    assert.deepEqual(texts.map((t) => t.trim()).slice(1), rest);
+  },
+);
+
+Then(
+  "the result row {string} should show the standard {string}",
+  async function (this: ChemFoxWorld, method: string, standard: string) {
+    const cell = this.page.getByRole("row").filter({ hasText: method }).first().getByRole("cell").first();
+    assert.match(await cell.innerText(), new RegExp(`${method}\\s+${standard.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   },
 );
 

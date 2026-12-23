@@ -8,6 +8,8 @@ import { ReportHeaderForm } from "@/components/internal/ReportHeaderForm";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getSampleType, listTicketEvents, listTickets, type ReportHeader } from "@/lib/experiment-manager/client";
 import { clientOf } from "@/lib/experiment/sampleForm";
+import { experimentStandard, isStandardQuestion } from "@/lib/experiment/specialQuestions";
+import type { FormDoc } from "@repo/forms";
 import { getExperimentWorkspace } from "@/lib/internal/experiments";
 import { reportHints } from "@/lib/staff/reportHints";
 import {
@@ -76,6 +78,17 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
   const first = (h: { value: string }[]) => h[0]?.value ?? "";
   // Zleceniodawca: the client's answers to the sample's client form
   const client = clientOf(ticket.sampleAnswers);
+  // each method's standard: the client's choice, which staff can change before printing
+  const methods = ticket.experiments.map((e) => {
+    const context = e.context as { clientForm?: FormDoc | null; values?: Record<string, unknown> | null };
+    const q = context.clientForm?.questions.find(isStandardQuestion);
+    return {
+      templateId: e.experimentTemplateId,
+      name: e.templateName,
+      options: q?.type === "select-string" ? q.config.options.map((o) => o.value) : [],
+      clientChoice: experimentStandard(context),
+    };
+  });
   const initial: ReportHeader = {
     client,
     sampleType: ws.sampleType ?? "",
@@ -95,6 +108,7 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
     sampledAt: t("notGiven"),
     authorizedBy: "",
     authorizedRole: "",
+    standards: Object.fromEntries(methods.map((m) => [m.templateId, m.clientChoice])),
   };
 
   return (
@@ -116,6 +130,7 @@ async function ReportPublishContent({ params }: { params: Promise<{ contextId: s
         published={Boolean(ticket.reportPublishedAt)}
         requester={ws.requester ? (ws.requester.name ?? ws.requester.email ?? ws.requester.id) : ticket.requesterUserId}
         hasClientInfo={Boolean(client.name || client.address || client.taxId)}
+        methods={methods}
         previewUrl={experimentReportPreviewPath(contextId)}
         workspaceHref={experimentWorkspacePath(contextId)}
       />

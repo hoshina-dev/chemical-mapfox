@@ -63,18 +63,21 @@ export function TicketActions({
             {error}
           </Alert>
         )}
-        <Group gap="sm">
+        {/* the report first; cancelling (rare, destructive) on its own row below */}
+        <Stack gap="sm" align="flex-start">
           {canPublish && (
             <LinkButton href={publishHref} variant={published ? "light" : "filled"}>
               {t(published ? "updateReport" : "reviewReport")}
             </LinkButton>
           )}
           {canCancel && (
-            <Button variant="subtle" color="red" onClick={cancelModal.open}>
+            // white with a red label: lines up with the card's title, quieter than a red
+            // fill (the modal's red button is the one that cancels)
+            <Button variant="default" c="red" onClick={cancelModal.open}>
               {t("cancel")}
             </Button>
           )}
-        </Group>
+        </Stack>
       </Stack>
 
       <Modal opened={cancelOpened} onClose={cancelModal.close} title={t("cancelTitle")}>

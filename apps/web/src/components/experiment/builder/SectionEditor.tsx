@@ -5,6 +5,7 @@ import type { UseFormReturnType } from "@mantine/form";
 import { useTranslations } from "next-intl";
 
 import { type FormDraft, makeQuestion } from "@/lib/builder";
+import { isStandardQuestion } from "@/lib/experiment/specialQuestions";
 
 import { CollapsiblePanel } from "./CollapsiblePanel";
 import { textProps } from "./fieldProps";
@@ -17,9 +18,11 @@ interface SectionEditorProps {
   defaultOpen?: boolean;
   /** What a blank name shows instead (then the name is optional). */
   namePlaceholder?: string;
+  /** A method's client form: its special questions (e.g. `standard`) are marked. */
+  methodClientForm?: boolean;
 }
 
-export function SectionEditor({ form, path, defaultOpen, namePlaceholder }: SectionEditorProps) {
+export function SectionEditor({ form, path, defaultOpen, namePlaceholder, methodClientForm }: SectionEditorProps) {
   const t = useTranslations("builder");
   const section = form.values[path];
   const questionsPath = `${path}.questions`;
@@ -55,6 +58,7 @@ export function SectionEditor({ form, path, defaultOpen, namePlaceholder }: Sect
             form={form}
             path={`${questionsPath}.${i}`}
             question={question}
+            special={methodClientForm && isStandardQuestion(question)}
             index={i}
             total={count}
             onMoveUp={() =>

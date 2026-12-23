@@ -400,6 +400,59 @@ function event(
   });
 }
 
+// A calculation result as the report prints it: text as is, a number as written with a
+// decimal comma; anything else prints "" (experiment-manager's resultText).
+function resultText(v: unknown): string {
+  if (typeof v === "string") return v;
+  const raw = JSON.stringify(v ?? null);
+  return /^-?\d/.test(raw) ? raw.replace(".", ",") : "";
+}
+
+/**
+ * A report_published event's data: the results table the PDF prints, one section per
+ * method of the sample's report form that the ticket has, rows whose result its
+ * experiment calculated (experiment-manager's collectReport, in report-form order).
+ */
+// The standard an experiment is tested by: its client form's `standard` dropdown, the
+// client's answer else its default; "" when it asks none (special_questions.go).
+function experimentStandard(e: StExperiment): string {
+  const form = e.context.clientForm as { questions?: Json[] } | undefined;
+  const q = form?.questions?.find((x) => x.id === "standard" && x.type === "select-string");
+  if (!q) return "";
+  const answer = (e.context.values as Json | undefined)?.standard;
+  if (typeof answer === "string" && answer.trim()) return answer.trim();
+  const fallback = (q.config as Json | undefined)?.default;
+  return typeof fallback === "string" ? fallback.trim() : "";
+}
+
+function publishedReport(t: StTicket, header: Json = {}): Json {
+  const standards = (header.standards ?? {}) as Record<string, unknown>;
+  const form = sampleType(t.sampleTypeId).reportForm;
+  const sections = [];
+  for (const sec of (form?.sections ?? []) as {
+    template: string;
+    rows: { result: string; label?: string; unit?: string }[];
+  }[]) {
+    const e = t.experiments.find((x) => x.experimentTemplateId === sec.template);
+    if (!e) continue;
+    const tpl = store.templates.find((x) => x.id === sec.template);
+    const calcs = (e.context.calculations ?? {}) as Record<string, { result?: unknown }>;
+    const rows = sec.rows
+      .filter((r) => r.result in calcs)
+      .map((r) => ({ label: r.label ?? "", value: resultText(calcs[r.result]?.result), unit: r.unit ?? "" }));
+    if (rows.length > 0)
+      sections.push({
+        name: tpl?.name ?? e.templateName,
+        // staff's standard (blank prints none), else the client's
+        norm: typeof standards[sec.template] === "string"
+          ? (standards[sec.template] as string).trim()
+          : experimentStandard(e),
+        rows,
+      });
+  }
+  return { report: { sections } };
+}
+
 /** A ticket built through the real state machine's timestamps. */
 export function seedTicket(input: SeedTicketInput): StTicket {
   const st = seedSampleType(input.sampleTypeName ?? "Coal");
@@ -459,7 +512,7 @@ export function seedTicket(input: SeedTicketInput): StTicket {
     ...(input.sampleAnswers ? { sampleAnswers: input.sampleAnswers } : {}),
   });
   if (input.reportPublished)
-    event(ticket, "ticket.report_published", input.requesterUserId, null);
+    event(ticket, "ticket.report_published", input.requesterUserId, null, publishedReport(ticket));
   store.tickets.push(ticket);
   return ticket;
 }
@@ -950,8 +1003,9 @@ async function tickets(ctx: StubContext, actor: string): Promise<boolean> {
         throw notFound("sample type has no report form");
       if (status !== "COMPLETED" && status !== "CLOSED")
         throw conflict("ticket is not completed");
+      const header = await jsonBody(ctx);
       touch();
-      event(t, "ticket.report_published", actor, null);
+      event(t, "ticket.report_published", actor, null, publishedReport(t, header));
       if (status === "COMPLETED") {
         // The first publish closes the ticket; later ones issue an updated version.
         t.closedAt = now();

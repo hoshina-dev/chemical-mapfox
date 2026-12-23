@@ -1,0 +1,66 @@
+/* A report preview beside the fields that fill it. On a wide screen both fit the window:
+   the page shrinks to fit and the fields scroll on their own. Narrow, they stack. */
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+}
+
+.preview,
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+/* where the page is drawn: A4-shaped when stacked */
+.area {
+  position: relative;
+  aspect-ratio: 210 / 297;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+/* cards keep their height: the column scrolls instead */
+.fields > * {
+  flex-shrink: 0;
+}
+
+@media (min-width: 62em) {
+  .layout {
+    flex-direction: row;
+    /* below the staff nav (56px, sticky; as the docs page) */
+    height: calc(100dvh - 56px - 2 * var(--mantine-spacing-md));
+  }
+
+  .preview {
+    flex: 2;
+  }
+
+  .panel {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .area {
+    aspect-ratio: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .fields {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    /* room for focus rings and card borders inside the scroll */
+    padding: 2px;
+  }
+}

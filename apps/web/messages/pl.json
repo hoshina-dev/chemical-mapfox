@@ -356,12 +356,27 @@
       "titleFallback": "Eksperyment",
       "someDetailsUnavailableTitle": "Niektóre szczegóły są niedostępne",
       "noDetailsTitle": "Brak szczegółów",
-      "noDetailsBody": "Brak dostępnych szczegółów. Twoje wpisy i wyniki pojawią się tutaj, gdy laboratorium rozpocznie pracę nad tym eksperymentem.",
+      "noDetailsBody": "Brak dostępnych szczegółów. Wyniki pojawią się tutaj po opublikowaniu sprawozdania.",
       "lifecycle": "Cykl życia",
       "closedReason": "Powód zamknięcia: {reason}",
-      "details": "Szczegóły",
-      "reportStatus": "Status raportu",
-      "reportGenerated": "Raport wygenerowano",
+      "progress": {
+        "requested": "Zlecenie zostało przyjęte. Wyniki pojawią się tutaj po opublikowaniu sprawozdania.",
+        "received": "Próbka została przyjęta. Analizy jeszcze się nie rozpoczęły.",
+        "inProgress": "Analizy w toku. Wyniki pojawią się tutaj po opublikowaniu sprawozdania.",
+        "cancelled": "To zlecenie zostało anulowane."
+      },
+      "methods": {
+        "title": "Zlecone metody",
+        "notStarted": "Nie rozpoczęto",
+        "inProgress": "W toku"
+      },
+      "results": {
+        "title": "Wyniki",
+        "method": "Rodzaj badania / Metoda",
+        "result": "Wynik",
+        "unit": "Jednostka",
+        "unavailable": "Nie udało się wczytać wyników. Znajdują się one w sprawozdaniu PDF."
+      },
       "stages": {
         "created": "Utworzono",
         "sampleReceived": "Próbka przyjęta",
@@ -502,7 +517,12 @@
         "PENDING": "Nierozpoczęta",
         "IN_PROGRESS": "W toku",
         "FINISHED": "Zakończona"
-      }
+      },
+      "sampleNumbers": {
+        "reportNumber": "Numer sprawozdania",
+        "orderNumber": "Numer zlecenia"
+      },
+      "fromClient": "Od klienta"
     },
     "startExperiment": {
       "button": "Rozpocznij eksperyment",
@@ -533,7 +553,6 @@
       "invalidSchema": "Zapisane formularze nie w pełni pasują do bieżącego schematu formularza; poniższy widok jest przybliżeniem.",
       "tabs": {
         "lab": "Formularz laboratoryjny",
-        "client": "Dane od klienta",
         "calculations": "Obliczenia"
       },
       "calculations": {
@@ -542,7 +561,8 @@
         "name": "Nazwa",
         "formula": "Wzór",
         "result": "Wynik"
-      }
+      },
+      "methodRequest": "Zlecenie klienta · {method}"
     },
     "collab": {
       "submitFailedTitle": "Nie udało się zakończyć",
@@ -726,7 +746,8 @@
         "staff": "Cel zlecenia, Próbka pobrana przez, Stan próbki, Metoda pobrania, Plan nr, Data pobrania, Autoryzował: personel przy wydaniu",
         "results": "Wyniki: obliczone wartości metod",
         "client": "Zleceniodawca: z formularza klienta"
-      }
+      },
+      "nothingOnPage": "Na tej stronie nie ma nic do uzupełnienia."
     },
     "lifecycle": {
       "forbidden": "Tylko personel laboratorium może to zrobić.",
@@ -763,6 +784,7 @@
       }
     },
     "reportHeader": {
+      "standards": "Normy",
       "title": "Sprawozdanie",
       "listing": "Eksperymenty",
       "notFound": "Nie znaleziono zgłoszenia.",
@@ -792,6 +814,7 @@
       "sampleType": "Badany obiekt",
       "description": "Opis próbki",
       "hint": {
+        "clientChoice": "Wybór klienta",
         "requested": "Zlecono",
         "received": "Przyjęcie próbki (QR)",
         "started": "Rozpoczęto: {method}",
@@ -813,7 +836,11 @@
       "sampledBy": "Próbka pobrana przez",
       "purposeOwn": "Do celów własnych",
       "conditionOk": "bez zastrzeżeń",
-      "byClient": "Zleceniodawcę"
+      "byClient": "Zleceniodawcę",
+      "crossSamples": "Wyniki odnoszą się do próbek",
+      "crossUncertainty": "Niepewność pobierania próbek",
+      "crossHint": "Wybierz właściwe słowo; drugie zostanie skreślone na ostatniej stronie sprawozdania.",
+      "closing": "Ostatnia strona"
     },
     "sampleClientForm": {
       "title": "Formularz zleceniodawcy",
@@ -861,6 +888,7 @@
       "addQuestion": "Dodaj pytanie"
     },
     "question": {
+      "specialStandard": "Specjalne ID: sprawozdanie drukuje wybór klienta jako normę tej metody (personel może ją zmienić przed publikacją).",
       "untitled": "Pytanie bez tytułu",
       "required": "wymagane",
       "moveUp": "Przenieś w górę",
@@ -953,7 +981,8 @@
       "helpMath": "moduł math (np. math.sqrt, math.pi)",
       "helpBuiltins": "Funkcje wbudowane: round, abs, min, max, sum, len, zip, mean, median, stdev",
       "helpMultiline": "Możesz pisać w wielu wierszach: ostatni wiersz jest używany jako wynik lub przypisz go do zmiennej result. Dostęp do dunder (__) jest odrzucany przez backend.",
-      "done": "Gotowe"
+      "done": "Gotowe",
+      "specialAccredited": "Specjalne ID: gdy wynik to false (poza zakresem akredytacji), sprawozdanie drukuje NA po nazwie metody."
     },
     "collapsible": {
       "collapse": "Zwiń ↑",
@@ -1163,6 +1192,7 @@
         "onboarding": "Rejestracja próbek",
         "components": "Dokumentacja komponentów",
         "templates": "Szablony i kreator",
+        "specialIds": "Specjalne ID pytań",
         "pdfReport": "Układ raportu PDF",
         "aiAssistants": "Połącz asystenta AI"
       },
@@ -1443,7 +1473,8 @@
           "components": "Podglądy na żywo i pola schematu dla każdego typu pytania w silniku formularzy.",
           "templates": "Twórz i edytuj formularze przyjęcia klienta, formularze laboratoryjne oraz obliczenia.",
           "pdfReport": "Sprawdź pusty formularz sprawozdania (PDF) i wybierz wyniki drukowane w jego tabeli.",
-          "aiAssistants": "Połącz Claude lub ChatGPT, aby asystent mógł działać w Twoim imieniu w przestrzeni laboratorium."
+          "aiAssistants": "Połącz Claude lub ChatGPT, aby asystent mógł działać w Twoim imieniu w przestrzeni laboratorium.",
+          "specialIds": "Identyfikatory pytań i obliczeń odczytywane przez sprawozdanie, np. norma metody lub jej akredytacja."
         }
       },
       "experiments": {
@@ -1681,6 +1712,29 @@
               "Potwierdź, jeśli zostaniesz o to poproszony."
             ]
           }
+        }
+      },
+      "specialIds": {
+        "title": "Specjalne ID pytań",
+        "subtitle": "ID pytań odczytywane przez sprawozdanie: pytanie z takim ID drukuje swoją odpowiedź w PDF.",
+        "sections": {
+          "what": {
+            "heading": "Czym jest specjalne ID",
+            "body": "Większość pytań tylko zbiera odpowiedzi. Pytanie ze specjalnym ID i właściwym typem jest też drukowane w sprawozdaniu. Kreator oznacza je na turkusowo: jego ID i Typ stają się turkusowe, a pod tytułem pojawia się notka. Jeśli nie są turkusowe, to zwykłe pytanie."
+          },
+          "standard": {
+            "heading": "standard",
+            "body": "W formularzu klienta metody: ID standard, Typ Lista rozwijana (wartości tekstowe). Klient wybiera normę, według której wykonać badanie; dodaj po jednej opcji na każdą akredytowaną normę, a zwykle stosowaną ustaw jako domyślną.\n\nSprawozdanie drukuje wybór klienta (lub domyślną) pod nazwą metody. Przed publikacją personel może go zmienić na stronie sprawozdania albo wyczyścić, aby nie drukować żadnej:"
+          },
+          "accredited": {
+            "heading": "accredited",
+            "body": "Obliczenie metody o nazwie accredited, zwracające true lub false: czy wynik mieści się w zakresie akredytacji. Gdy to false, sprawozdanie drukuje NA po nazwie metody; true albo brak takiego obliczenia nie drukuje nic. Wpisz w nie zakres z zakresu akredytacji, porównując wynik drukowany w sprawozdaniu:\n\nMoże też sprawdzać normę, gdy tylko część norm metody jest akredytowana:"
+          }
+        },
+        "example": {
+          "label": "Norma badania",
+          "description": "Wybierz normę, według której laboratorium wykona badanie. Jeśli nie masz pewności, zostaw domyślną.",
+          "method": "Siarka całkowita"
         }
       }
     },

@@ -25,7 +25,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { configuredDefault } from "./defaults";
 import type {
@@ -46,6 +46,8 @@ import {
 
 interface FormRendererProps {
   doc: { name: string; description?: string; questions: Question[] };
+  /** Shown beside the form's title (right-aligned; wraps under it on narrow screens). */
+  titleAside?: ReactNode;
   lockedValues?: Record<QuestionId, AnswerValue>;
   initialValues?: FormAnswers;
   readOnly?: boolean;
@@ -196,6 +198,7 @@ export function initialAnswersFor(
 
 export function FormRenderer({
   doc,
+  titleAside,
   lockedValues = {},
   initialValues = {},
   readOnly = false,
@@ -251,14 +254,17 @@ export function FormRenderer({
         onSubmit?.(answers);
       }}
     >
-      <div>
-        <Title order={3}>{doc.name}</Title>
-        {doc.description && (
-          <Text c="dimmed" size="sm">
-            {doc.description}
-          </Text>
-        )}
-      </div>
+      <Group justify="space-between" align="flex-start" gap="md">
+        <div>
+          <Title order={3}>{doc.name}</Title>
+          {doc.description && (
+            <Text c="dimmed" size="sm">
+              {doc.description}
+            </Text>
+          )}
+        </div>
+        {titleAside}
+      </Group>
 
       {doc.questions.map((q) =>
         q.type === "repeatable-group" ? (

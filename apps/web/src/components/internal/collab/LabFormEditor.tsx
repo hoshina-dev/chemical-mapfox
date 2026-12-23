@@ -10,7 +10,7 @@ import type {
 import { validateAnswers } from "@repo/forms";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 
 import {
   finishWithCalculations,
@@ -40,6 +40,8 @@ export interface LabFormEditorProps {
   currentUser: SessionUser;
   /** Submit is only valid from the EXPERIMENTING status. */
   canSubmit: boolean;
+  /** Shown beside the lab form's title, on the first card only. */
+  titleAside?: ReactNode;
 }
 
 /**
@@ -54,6 +56,7 @@ export function LabFormEditor({
   initialValues,
   currentUser,
   canSubmit,
+  titleAside,
 }: LabFormEditorProps) {
   const t = useTranslations("staff.collab");
   const tIssue = useTranslations("forms.validation");
@@ -178,6 +181,7 @@ export function LabFormEditor({
           <Stack gap="lg">
             <CollaborativeFormRenderer
               doc={{ ...doc, questions: [visibleDishes] }}
+              titleAside={titleAside}
               values={values}
               locks={locks}
               editorsByConnection={editorsByConnection}
@@ -211,6 +215,7 @@ export function LabFormEditor({
         <Card withBorder radius="md" padding="lg">
           <CollaborativeFormRenderer
             doc={otherFields}
+            titleAside={visibleDishes ? undefined : titleAside}
             values={values}
             locks={locks}
             editorsByConnection={editorsByConnection}

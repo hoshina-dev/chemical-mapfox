@@ -14,15 +14,15 @@ import {
 } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 
-import { ExperimentStateView } from "@/components/internal/ExperimentStateView";
 import { AsyncPanel } from "@/components/async/AsyncPanel";
 import { PanelSkeleton } from "@/components/async/PanelSkeleton";
 import { Breadcrumbs } from "@/components/internal/Breadcrumbs";
 import { CopyableId } from "@/components/internal/CopyableId";
 import { LocalDateTime } from "@/components/LocalDateTime";
 import { ReportPanel } from "@/components/experiment/ReportPanel";
+import { RequestedMethods } from "@/components/experiment/RequestedMethods";
+import { ResultsTable } from "@/components/experiment/ResultsTable";
 import { SampleLabel } from "@/components/experiment/SampleLabel";
 import { requireSession } from "@/lib/auth/dal";
 import { experimentCheckinPath } from "@/lib/internal/routes";
@@ -34,6 +34,10 @@ import {
 import { StatusChip } from "@/components/status/StatusChip";
 import { getRequestOrigin } from "@/lib/http/origin";
 import { getExperimentWorkspace } from "@/lib/internal/experiments";
+import { listTicketEvents } from "@/lib/experiment-manager/client";
+import { publishedSections, type PublishedSection } from "@/lib/experiment/publishedResults";
+import { experimentStandard } from "@/lib/experiment/specialQuestions";
+import { logHandledError } from "@/lib/log/handled";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +71,6 @@ async function MyExperimentDetailContent({
   const ws = await getExperimentWorkspace(contextId);
   const { ticket, state } = ws;
   const t = await getTranslations("experiment.detail");
-  const tCommon = await getTranslations("common");
 
   // Ownership: a client may only view their own experiment. Fail closed —
   // if the ticket did not load, has no owner, or belongs to someone else,
@@ -93,6 +96,33 @@ async function MyExperimentDetailContent({
   const reportReady =
     state?.reportStatus?.toLowerCase() === "success" ||
     state?.reportStatus?.toLowerCase() === "succeeded";
+
+  // The client sees results only once the report is published: then the table the PDF
+  // printed (kept in the report_published event); before, only the requested methods
+  // and the standards the client chose, never lab values.
+  const raw = ws.raw;
+  let results: PublishedSection[] | null = null;
+  let resultsFailed = false;
+  if (raw?.reportPublishedAt) {
+    try {
+      results = publishedSections(await listTicketEvents(undefined, contextId));
+    } catch (error) {
+      logHandledError(error, { op: "clientResults.events", contextId });
+    }
+    resultsFailed = results === null;
+  }
+  const methods = (raw?.experiments ?? []).map((e) => ({
+    id: e.id,
+    name: e.templateName,
+    // the standard the client chose (blank when the method asks none)
+    norm: experimentStandard(e.context as Parameters<typeof experimentStandard>[0]),
+    status: e.status,
+  }));
+  const progressKey =
+    ticket.status === "REQUESTED" ? "requested"
+    : ticket.status === "RECEIVED" ? "received"
+    : ticket.status === "CANCELLED" ? "cancelled"
+    : "inProgress";
 
   return (
     <>
@@ -137,17 +167,20 @@ async function MyExperimentDetailContent({
 
         <Grid gap="lg">
           <GridCol span={{ base: 12, md: 8 }}>
-            {ws.experiments.length > 0 ? (
-              <Stack gap="lg">
-                {ws.experiments.map((exp) => (
-                  <Stack key={exp.id} gap="xs">
-                    <Group gap="sm">
-                      <Title order={4}>{exp.name}</Title>
-                      <StatusChip status={exp.status} variant="badge" size="sm" />
-                    </Group>
-                    <ExperimentStateView state={exp.state} />
-                  </Stack>
-                ))}
+            {results ? (
+              <ResultsTable sections={results} />
+            ) : methods.length > 0 ? (
+              <Stack gap="md">
+                {resultsFailed ? (
+                  <Alert color="yellow" variant="light" title={t("someDetailsUnavailableTitle")}>
+                    {t("results.unavailable")}
+                  </Alert>
+                ) : (
+                  <Text fz="sm" c="dimmed">
+                    {t(`progress.${progressKey}`)}
+                  </Text>
+                )}
+                <RequestedMethods methods={methods} showStatus={ticket.status !== "CANCELLED"} />
               </Stack>
             ) : (
               <Alert color="gray" variant="light" title={t("noDetailsTitle")}>
@@ -186,48 +219,10 @@ async function MyExperimentDetailContent({
                 )}
               </Card>
 
-              <Card withBorder radius="md" padding="lg">
-                <Text size="xs" c="dimmed" tt="uppercase" fw={600} mb="sm">
-                  {t("details")}
-                </Text>
-                <Stack gap="sm">
-                  <Detail
-                    label={t("reportStatus")}
-                    value={state?.reportStatus ?? tCommon("notGenerated")}
-                    dash={tCommon("emDash")}
-                  />
-                  {state?.reportGeneratedAt && (
-                    <Detail
-                      label={t("reportGenerated")}
-                      value={<LocalDateTime iso={state.reportGeneratedAt} />}
-                      dash={tCommon("emDash")}
-                    />
-                  )}
-                </Stack>
-              </Card>
             </Stack>
           </GridCol>
         </Grid>
       </Stack>
     </>
-  );
-}
-
-function Detail({
-  label,
-  value,
-  dash,
-}: {
-  label: string;
-  value: ReactNode;
-  dash: string;
-}) {
-  return (
-    <Stack gap={2}>
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text size="sm">{value ?? dash}</Text>
-    </Stack>
   );
 }

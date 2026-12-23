@@ -356,12 +356,27 @@
       "titleFallback": "Experiment",
       "someDetailsUnavailableTitle": "Some details unavailable",
       "noDetailsTitle": "No details yet",
-      "noDetailsBody": "No details available yet. Your entries and results appear here once the lab begins work on this experiment.",
+      "noDetailsBody": "No details available yet. Results appear here once the report is published.",
       "lifecycle": "Lifecycle",
       "closedReason": "Closed reason: {reason}",
-      "details": "Details",
-      "reportStatus": "Report status",
-      "reportGenerated": "Report generated",
+      "progress": {
+        "requested": "Your request has been received. Results will appear here once the report is published.",
+        "received": "Sample received. Analysis has not started yet.",
+        "inProgress": "Analysis in progress. Results will appear here once the report is published.",
+        "cancelled": "This request was cancelled."
+      },
+      "methods": {
+        "title": "Requested methods",
+        "notStarted": "Not started",
+        "inProgress": "In progress"
+      },
+      "results": {
+        "title": "Results",
+        "method": "Test / Method",
+        "result": "Result",
+        "unit": "Unit",
+        "unavailable": "The results could not be loaded. The report PDF has them."
+      },
       "stages": {
         "created": "Created",
         "sampleReceived": "Sample received",
@@ -502,7 +517,12 @@
         "PENDING": "Not started",
         "IN_PROGRESS": "In progress",
         "FINISHED": "Finished"
-      }
+      },
+      "sampleNumbers": {
+        "reportNumber": "Report number",
+        "orderNumber": "Order number"
+      },
+      "fromClient": "From the client"
     },
     "startExperiment": {
       "button": "Start experiment",
@@ -533,7 +553,6 @@
       "invalidSchema": "The stored forms didn't fully match the current form schema; the view below is best-effort.",
       "tabs": {
         "lab": "Lab form",
-        "client": "Client intake",
         "calculations": "Calculations"
       },
       "calculations": {
@@ -542,7 +561,8 @@
         "name": "Name",
         "formula": "Formula",
         "result": "Result"
-      }
+      },
+      "methodRequest": "Client's request · {method}"
     },
     "collab": {
       "submitFailedTitle": "Could not finish",
@@ -726,7 +746,8 @@
         "staff": "Cel zlecenia, Próbka pobrana przez, Stan próbki, Metoda pobrania, Plan nr, Data pobrania, Autoryzował: staff, when publishing",
         "results": "Results: each method’s calculated values",
         "client": "Zleceniodawca: comes from the client form"
-      }
+      },
+      "nothingOnPage": "Nothing to fill in on this page."
     },
     "lifecycle": {
       "forbidden": "Only lab staff can do this.",
@@ -763,6 +784,7 @@
       }
     },
     "reportHeader": {
+      "standards": "Standards",
       "title": "Report",
       "listing": "Experiments",
       "notFound": "Ticket not found.",
@@ -792,6 +814,7 @@
       "sampleType": "Tested object",
       "description": "Sample description",
       "hint": {
+        "clientChoice": "Client's choice",
         "requested": "Requested",
         "received": "Sample checked in (QR)",
         "started": "{method} started",
@@ -813,7 +836,11 @@
       "sampledBy": "Sampled by",
       "purposeOwn": "Do celów własnych",
       "conditionOk": "bez zastrzeżeń",
-      "byClient": "Zleceniodawcę"
+      "byClient": "Zleceniodawcę",
+      "crossSamples": "Results refer to samples",
+      "crossUncertainty": "Uncertainty of sampling",
+      "crossHint": "Pick the word that applies; the other is crossed out on the report's last page.",
+      "closing": "Closing page"
     },
     "sampleClientForm": {
       "title": "Client form",
@@ -861,6 +888,7 @@
       "addQuestion": "Add question"
     },
     "question": {
+      "specialStandard": "Special id: the report prints the client's choice as this method's standard (staff can change it before publishing).",
       "untitled": "Untitled question",
       "required": "required",
       "moveUp": "Move up",
@@ -953,7 +981,8 @@
       "helpMath": "math module (e.g. math.sqrt, math.pi)",
       "helpBuiltins": "Builtins: round, abs, min, max, sum, len, zip, mean, median, stdev",
       "helpMultiline": "You can write multiple lines: the final line is used as the result, or assign it to a result variable. Dunder (__) access is rejected by the backend.",
-      "done": "Done"
+      "done": "Done",
+      "specialAccredited": "Special id: the report prints NA after the method's name when this is false (the result is outside the accredited range)."
     },
     "collapsible": {
       "collapse": "Collapse ↑",
@@ -1164,6 +1193,7 @@
         "onboarding": "Onboarding samples",
         "components": "Component reference",
         "templates": "Templates & builder",
+        "specialIds": "Special question ids",
         "pdfReport": "PDF report layout",
         "aiAssistants": "Connect an AI assistant"
       },
@@ -1443,7 +1473,8 @@
           "components": "Live previews and schema fields for every question type in the form engine.",
           "templates": "Create and edit client intake forms, lab forms, and calculations.",
           "pdfReport": "Check the blank report form (PDF) and choose the results its table prints.",
-          "aiAssistants": "Connect Claude or ChatGPT so the assistant can act as you in the lab workspace."
+          "aiAssistants": "Connect Claude or ChatGPT so the assistant can act as you in the lab workspace.",
+          "specialIds": "Question and calculation ids the report reads, such as a method's standard or its accreditation."
         }
       },
       "experiments": {
@@ -1681,6 +1712,29 @@
               "Confirm if asked."
             ]
           }
+        }
+      },
+      "specialIds": {
+        "title": "Special question ids",
+        "subtitle": "Question ids the report reads: give a question one of these ids and its answer prints on the PDF.",
+        "sections": {
+          "what": {
+            "heading": "What a special id is",
+            "body": "Most questions only collect answers. A question with a special id and the right type is also printed on the report. The builder marks it in teal: its ID and Type turn teal and a note appears under its title. If they are not teal, it is an ordinary question."
+          },
+          "standard": {
+            "heading": "standard",
+            "body": "In a method's client form: ID standard, Type Dropdown (text values). The client chooses the standard the method is tested by; give it one option per accredited standard and the usual one as the default.\n\nThe report prints the client's choice (or the default) under the method's name. Before publishing, staff can change it on the report page, or clear it to print none:"
+          },
+          "accredited": {
+            "heading": "accredited",
+            "body": "A method's calculation named accredited, returning true or false: whether the result is within the accredited range. When it is false, the report prints NA after the method's name; true, or no such calculation, prints none. Write the accredited range from the scope of accreditation into it, comparing the result the report prints:\n\nIt may also check the standard, when only some of the method's standards are accredited:"
+          }
+        },
+        "example": {
+          "label": "Test standard",
+          "description": "Choose the standard the lab tests by. If unsure, keep the default.",
+          "method": "Total sulfur"
         }
       }
     },

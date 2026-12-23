@@ -533,6 +533,18 @@ export interface ReportHeader {
   /** Autoryzował: who authorizes the report, and their role. */
   authorizedBy?: string;
   authorizedRole?: string;
+  /**
+   * The standard printed under each method (keyed by experiment template id); blank
+   * prints none, a method left out the client's choice (or the dropdown's default).
+   */
+  standards?: Record<string, string>;
+  /**
+   * The closing page's either/or statements: the word crossed out of
+   * "pobranych/dostarczonych" ("collected" crosses out pobranych) and of
+   * "uwzględnia/nie uwzględnia" ("includes" crosses out uwzględnia); left out, neither.
+   */
+  crossSamples?: "collected" | "delivered";
+  crossUncertainty?: "includes" | "excludes";
 }
 
 /**

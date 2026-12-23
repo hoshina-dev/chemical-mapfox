@@ -23,6 +23,8 @@ import { Breadcrumbs } from "@/components/internal/Breadcrumbs";
 import { CopyableId } from "@/components/internal/CopyableId";
 import { UserAvatar } from "@/components/UserAvatar";
 import { ExperimentStateView } from "@/components/internal/ExperimentStateView";
+import { SampleRequestCard } from "@/components/internal/SampleRequestCard";
+import { SampleNumbers } from "@/components/internal/SampleNumbers";
 import { ReportPanel } from "@/components/experiment/ReportPanel";
 import { ReopenExperimentButton } from "@/components/internal/ReopenExperimentButton";
 import { StartExperimentButton } from "@/components/internal/StartExperimentButton";
@@ -160,6 +162,8 @@ async function ExperimentWorkspaceContent({
                 </Alert>
               )}
 
+              <SampleRequestCard form={ws.raw?.sampleForm} answers={ws.raw?.sampleAnswers} />
+
               {ws.experiments.length > 1 && (
                 <Group gap="xs">
                   {ws.experiments.map((exp) => (
@@ -208,6 +212,13 @@ async function ExperimentWorkspaceContent({
                 <ExperimentStateView
                   key={selected.id}
                   state={state}
+                  methodName={selected.name}
+                  labFormAside={
+                    <SampleNumbers
+                      reportNumber={ws.raw?.marcinOrder}
+                      orderNumber={ws.raw?.marcinClientSample}
+                    />
+                  }
                   editable={
                     canEdit
                       ? {

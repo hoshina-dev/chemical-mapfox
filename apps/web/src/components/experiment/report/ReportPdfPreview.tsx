@@ -6,7 +6,6 @@ import {
   Group,
   Loader,
   Paper,
-  Stack,
   Text,
   Tooltip,
 } from "@mantine/core";
@@ -21,6 +20,8 @@ import { useEffect, useRef, useState } from "react";
 
 import type { ReportBox } from "@/lib/experiment-manager/client";
 
+import styles from "./reportEditor.module.css";
+
 const DEBOUNCE_MS = 600;
 
 /**
@@ -30,7 +31,9 @@ const DEBOUNCE_MS = 600;
  * shows the server's message. When the response says where it draws each value
  * (X-Report-Layout), `highlight` outlines one, when it is on the page shown (it never
  * turns the page): a header field ("sampleType", "client", ...) or a table row
- * ("templateId:result", with its method's heading row faintly).
+ * ("templateId:result", with its method's heading row faintly). The page fits the area
+ * its parent gives it (see ReportEditorLayout); a parent may also turn the page and is
+ * told the layout of each drawing.
  */
 export function ReportPdfPreview({
   url,
@@ -38,6 +41,9 @@ export function ReportPdfPreview({
   hint,
   hintInfo,
   highlight,
+  page: pageProp,
+  onPageChange,
+  onLayout,
 }: {
   url: string;
   /** JSON to POST; each change redraws. */
@@ -46,14 +52,30 @@ export function ReportPdfPreview({
   /** Shown in a tooltip beside the hint, e.g. where each value comes from. */
   hintInfo?: React.ReactNode;
   highlight?: string | null;
+  /** The page shown, when the parent turns it; otherwise the pager does. */
+  page?: number;
+  onPageChange?: (page: number) => void;
+  /** Each drawing's boxes and page count. */
+  onLayout?: (boxes: ReportBox[], pageCount: number) => void;
 }) {
   const t = useTranslations("staff.reportForm");
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [pageHeight, setPageHeight] = useState(0);
-  const [width, setWidth] = useState(0);
+  const [ownPage, setOwnPage] = useState(1);
+  const page = pageProp ?? ownPage;
+  const setPage = (p: number) => {
+    setOwnPage(p);
+    onPageChange?.(p);
+  };
+  // the page as drawn (CSS pixels)
+  const [drawn, setDrawn] = useState({ width: 0, height: 0 });
+  // the room the area gives the page
+  const [room, setRoom] = useState({ width: 0, height: 0 });
+  const layoutListener = useRef(onLayout);
+  useEffect(() => {
+    layoutListener.current = onLayout;
+  });
   const [boxes, setBoxes] = useState<ReportBox[]>([]);
   // canvas pixels (CSS) per PDF point at the drawn width
   const [pointScale, setPointScale] = useState(0);
@@ -102,9 +124,11 @@ export function ReportPdfPreview({
           void shown.current?.destroy();
           shown.current = loadingTask;
           task = null;
+          const drawnBoxes = layout ? (JSON.parse(layout) as ReportBox[]) : [];
           setDoc(loaded);
-          setBoxes(layout ? (JSON.parse(layout) as ReportBox[]) : []);
-          setPage((p) => Math.min(p, loaded.numPages));
+          setBoxes(drawnBoxes);
+          setOwnPage((p) => Math.min(p, loaded.numPages));
+          layoutListener.current?.(drawnBoxes, loaded.numPages);
           setError(null);
         } catch {
           if (!cancelled) setError(t("loadError"));
@@ -125,26 +149,33 @@ export function ReportPdfPreview({
     const el = frame.current;
     if (!el) return;
     const observer = new ResizeObserver(([entry]) =>
-      setWidth(Math.floor(entry?.contentRect.width ?? 0)),
+      setRoom({
+        width: Math.floor(entry?.contentRect.width ?? 0),
+        height: Math.floor(entry?.contentRect.height ?? 0),
+      }),
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, [doc, error]);
 
   useEffect(() => {
-    if (!doc || !canvas.current || width === 0) return;
+    if (!doc || !canvas.current || room.width === 0) return;
     let task: { cancel(): void; promise: Promise<void> } | null = null;
     let cancelled = false;
-    void doc.getPage(page).then((p) => {
+    void doc.getPage(Math.min(page, doc.numPages)).then((p) => {
       if (cancelled || !canvas.current) return;
       const base = p.getViewport({ scale: 1 });
-      const scale = width / base.width;
+      // the whole page in view: as wide as the area allows, unless that is too tall
+      const scale = Math.min(
+        room.width / base.width,
+        room.height > 0 ? room.height / base.height : Infinity,
+      );
       const viewport = p.getViewport({
         scale: scale * window.devicePixelRatio,
       });
       canvas.current.width = viewport.width;
       canvas.current.height = viewport.height;
-      setPageHeight(base.height * scale);
+      setDrawn({ width: base.width * scale, height: base.height * scale });
       setPointScale(scale);
       task = p.render({ canvas: canvas.current, viewport });
       task.promise.catch(() => {}); // cancelled by the next render
@@ -153,10 +184,16 @@ export function ReportPdfPreview({
       cancelled = true;
       task?.cancel();
     };
-  }, [doc, page, width]);
+  }, [doc, page, room]);
 
   // staff choose the page; a row on another page is simply not outlined
-  const target = highlight ? boxes.find((b) => b.key === highlight) : undefined;
+  // a method id outlines its heading, or its one row when it prints a single result
+  const target = highlight
+    ? (boxes.find((b) => b.key === highlight) ??
+      (highlight.includes(":")
+        ? undefined
+        : boxes.find((b) => b.key.startsWith(`${highlight}:`))))
+    : undefined;
   const heading = highlight?.includes(":")
     ? boxes.find((b) => b.key === highlight.split(":")[0])
     : undefined;
@@ -169,7 +206,7 @@ export function ReportPdfPreview({
 
   const pageCount = doc?.numPages ?? 0;
   return (
-    <Stack gap="xs">
+    <div className={styles.preview}>
       <Group justify="space-between" mih={28}>
         <Group gap={4} wrap="nowrap">
           <Text size="sm" c="dimmed">
@@ -221,41 +258,50 @@ export function ReportPdfPreview({
           {error}
         </Alert>
       ) : (
-        <Paper
-          withBorder
-          ref={frame}
-          pos="relative"
-          style={{ overflow: "hidden", opacity: loading && doc ? 0.6 : 1 }}
-        >
-          {doc &&
-            pointScale > 0 &&
-            outlined.map(({ box, strong }) => (
-              <div
-                key={box.key}
-                aria-hidden
-                style={{
-                  position: "absolute",
-                  left: box.x * pointScale,
-                  top: box.y * pointScale,
-                  width: box.width * pointScale,
-                  height: box.height * pointScale,
-                  border: `2px solid var(--mantine-color-blue-${strong ? 6 : 3})`,
-                  background: `rgba(34, 139, 230, ${strong ? 0.15 : 0.05})`,
-                  pointerEvents: "none",
-                }}
-              />
-            ))}
-          {!doc && (
-            <Group justify="center" p="xl">
-              <Loader size="sm" />
-            </Group>
-          )}
-          <canvas
-            ref={canvas}
-            style={{ display: "block", width, height: doc ? pageHeight : 0 }}
-          />
-        </Paper>
+        <div ref={frame} className={styles.area}>
+          <Paper
+            withBorder
+            pos="relative"
+            style={{
+              overflow: "hidden",
+              opacity: loading && doc ? 0.6 : 1,
+              width: doc ? drawn.width : "100%",
+            }}
+          >
+            {doc &&
+              pointScale > 0 &&
+              outlined.map(({ box, strong }) => (
+                <div
+                  key={box.key}
+                  aria-hidden
+                  style={{
+                    position: "absolute",
+                    left: box.x * pointScale,
+                    top: box.y * pointScale,
+                    width: box.width * pointScale,
+                    height: box.height * pointScale,
+                    border: `2px solid var(--mantine-color-blue-${strong ? 6 : 3})`,
+                    background: `rgba(34, 139, 230, ${strong ? 0.15 : 0.05})`,
+                    pointerEvents: "none",
+                  }}
+                />
+              ))}
+            {!doc && (
+              <Group justify="center" p="xl">
+                <Loader size="sm" />
+              </Group>
+            )}
+            <canvas
+              ref={canvas}
+              style={{
+                display: "block",
+                width: drawn.width,
+                height: doc ? drawn.height : 0,
+              }}
+            />
+          </Paper>
+        </div>
       )}
-    </Stack>
+    </div>
   );
 }
