@@ -746,7 +746,8 @@
         "staff": "Cel zlecenia, Próbka pobrana przez, Stan próbki, Metoda pobrania, Plan nr, Data pobrania, Autoryzował: personel przy wydaniu",
         "results": "Wyniki: obliczone wartości metod",
         "client": "Zleceniodawca: z formularza klienta"
-      }
+      },
+      "nothingOnPage": "Na tej stronie nie ma nic do uzupełnienia."
     },
     "lifecycle": {
       "forbidden": "Tylko personel laboratorium może to zrobić.",
@@ -835,7 +836,11 @@
       "sampledBy": "Próbka pobrana przez",
       "purposeOwn": "Do celów własnych",
       "conditionOk": "bez zastrzeżeń",
-      "byClient": "Zleceniodawcę"
+      "byClient": "Zleceniodawcę",
+      "crossSamples": "Wyniki odnoszą się do próbek",
+      "crossUncertainty": "Niepewność pobierania próbek",
+      "crossHint": "Wybierz właściwe słowo; drugie zostanie skreślone na ostatniej stronie sprawozdania.",
+      "closing": "Ostatnia strona"
     },
     "sampleClientForm": {
       "title": "Formularz zleceniodawcy",
@@ -1468,7 +1473,8 @@
           "components": "Podglądy na żywo i pola schematu dla każdego typu pytania w silniku formularzy.",
           "templates": "Twórz i edytuj formularze przyjęcia klienta, formularze laboratoryjne oraz obliczenia.",
           "pdfReport": "Sprawdź pusty formularz sprawozdania (PDF) i wybierz wyniki drukowane w jego tabeli.",
-          "aiAssistants": "Połącz Claude lub ChatGPT, aby asystent mógł działać w Twoim imieniu w przestrzeni laboratorium."
+          "aiAssistants": "Połącz Claude lub ChatGPT, aby asystent mógł działać w Twoim imieniu w przestrzeni laboratorium.",
+          "specialIds": "Identyfikatory pytań i obliczeń odczytywane przez sprawozdanie, np. norma metody lub jej akredytacja."
         }
       },
       "experiments": {

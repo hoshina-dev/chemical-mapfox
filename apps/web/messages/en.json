@@ -746,7 +746,8 @@
         "staff": "Cel zlecenia, Próbka pobrana przez, Stan próbki, Metoda pobrania, Plan nr, Data pobrania, Autoryzował: staff, when publishing",
         "results": "Results: each method’s calculated values",
         "client": "Zleceniodawca: comes from the client form"
-      }
+      },
+      "nothingOnPage": "Nothing to fill in on this page."
     },
     "lifecycle": {
       "forbidden": "Only lab staff can do this.",
@@ -835,7 +836,11 @@
       "sampledBy": "Sampled by",
       "purposeOwn": "Do celów własnych",
       "conditionOk": "bez zastrzeżeń",
-      "byClient": "Zleceniodawcę"
+      "byClient": "Zleceniodawcę",
+      "crossSamples": "Results refer to samples",
+      "crossUncertainty": "Uncertainty of sampling",
+      "crossHint": "Pick the word that applies; the other is crossed out on the report's last page.",
+      "closing": "Closing page"
     },
     "sampleClientForm": {
       "title": "Client form",
@@ -1468,7 +1473,8 @@
           "components": "Live previews and schema fields for every question type in the form engine.",
           "templates": "Create and edit client intake forms, lab forms, and calculations.",
           "pdfReport": "Check the blank report form (PDF) and choose the results its table prints.",
-          "aiAssistants": "Connect Claude or ChatGPT so the assistant can act as you in the lab workspace."
+          "aiAssistants": "Connect Claude or ChatGPT so the assistant can act as you in the lab workspace.",
+          "specialIds": "Question and calculation ids the report reads, such as a method's standard or its accreditation."
         }
       },
       "experiments": {

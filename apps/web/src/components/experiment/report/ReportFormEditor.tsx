@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Combobox,
-  Grid,
   Group,
   Paper,
   Stack,
@@ -31,7 +30,7 @@ import {
 } from "@/lib/report/reportTable";
 
 import { ReportFormPdf } from "./ReportFormPdf";
-import { ReportPdfPreview } from "./ReportPdfPreview";
+import { NothingOnPage, ReportEditorLayout } from "./ReportEditorLayout";
 import { ReportSources } from "./ReportSources";
 
 const AUTOSAVE_MS = 800;
@@ -52,7 +51,8 @@ const missingLabels = (form: ReportForm) =>
  * "+ Add result" at the bottom of its card, give each a unit (and a label when the
  * method prints several rows), × removes one. A method shown on the web keeps its last
  * row (locked). Every change is saved shortly after and the preview on the left (drawn
- * by experiment-manager) reloads; focusing or hovering a row outlines it there.
+ * by experiment-manager) reloads; focusing or hovering a row outlines it there. Turning the preview's page
+ * shows the cards of the methods printed on it.
  * Changing the blank PDF (letterhead) saves the same way and leaves the table as it is.
  */
 export function ReportFormEditor({
@@ -158,20 +158,14 @@ export function ReportFormEditor({
           setStatus((s) => (s.kind === "error" ? { kind: "idle" } : s));
         }}
       />
-      <Grid gap="lg">
-        <Grid.Col span={{ base: 12, md: 8 }}>
-          {/* the preview stays in view while the methods scroll past */}
-          <Box pos="sticky" top={16}>
-            <ReportPdfPreview
-              url={`${previewUrl}?v=${previewVersion}`}
-              hint={t("previewHint")}
-              hintInfo={<ReportSources />}
-              highlight={focused ?? hovered}
-            />
-          </Box>
-        </Grid.Col>
-
-        <Grid.Col span={{ base: 12, md: 4 }}>
+      <ReportEditorLayout
+        preview={{
+          url: `${previewUrl}?v=${previewVersion}`,
+          hint: t("previewHint"),
+          hintInfo: <ReportSources />,
+          highlight: focused ?? hovered,
+        }}
+        header={
           <Stack gap="sm">
             <Group justify="space-between" mih={28} wrap="nowrap">
               <Text size="sm" fw={600}>
@@ -213,53 +207,68 @@ export function ReportFormEditor({
                 {status.message}
               </Alert>
             )}
-
-            {methods.length === 0 && (
+          </Stack>
+        }
+      >
+        {({ on }) => {
+          // a method's card is where it prints; one not printed yet, where the table ends
+          const here = methods.filter((m) =>
+            rowsOf(m.id).length > 0 ? on(m.id) : on("authorized"),
+          );
+          if (methods.length === 0)
+            return (
               <Text size="sm" c="dimmed">
                 {t("noExperiments")}
               </Text>
-            )}
+            );
+          if (here.length === 0) return <NothingOnPage />;
+          return (
+            <>
+              <Stack
+                gap="sm"
+                style={{
+                  // flashes red when a refused change is undone, then fades
+                  outline: `1px solid ${flash ? "var(--mantine-color-red-filled)" : "transparent"}`,
+                  outlineOffset: 4,
+                  transition: "outline-color 1s ease-out",
+                  borderRadius: "var(--mantine-radius-md)",
+                }}
+              >
+                {here.map((m) => (
+                  <MethodCard
+                    key={m.id}
+                    method={m}
+                    rows={rowsOf(m.id)}
+                    focusLabel={added}
+                    onAdd={(result) => {
+                      update((f) => addRow(f, m.id, result));
+                      setAdded(`${m.id}:${result}`);
+                    }}
+                    onEdit={(result, change) =>
+                      update((f) => editRow(f, m.id, result, change))
+                    }
+                    onRemove={(result) =>
+                      update((f) => removeRow(f, m.id, result))
+                    }
+                    onFocusRow={setFocused}
+                    onHoverRow={setHovered}
+                  />
+                ))}
+              </Stack>
 
-            <Stack
-              gap="sm"
-              style={{
-                // flashes red when a refused change is undone, then fades
-                outline: `1px solid ${flash ? "var(--mantine-color-red-filled)" : "transparent"}`,
-                outlineOffset: 4,
-                transition: "outline-color 1s ease-out",
-                borderRadius: "var(--mantine-radius-md)",
-              }}
-            >
-              {methods.map((m) => (
-                <MethodCard
-                  key={m.id}
-                  method={m}
-                  rows={rowsOf(m.id)}
-                  focusLabel={added}
-                  onAdd={(result) => {
-                    update((f) => addRow(f, m.id, result));
-                    setAdded(`${m.id}:${result}`);
-                  }}
-                  onEdit={(result, change) =>
-                    update((f) => editRow(f, m.id, result, change))
-                  }
-                  onRemove={(result) =>
-                    update((f) => removeRow(f, m.id, result))
-                  }
-                  onFocusRow={setFocused}
-                  onHoverRow={setHovered}
-                />
-              ))}
-            </Stack>
-
-            {anyHidden && (
-              <LinkButton href={methodsPath} size="compact-sm" variant="subtle">
-                {t("showMethods")}
-              </LinkButton>
-            )}
-          </Stack>
-        </Grid.Col>
-      </Grid>
+              {anyHidden && (
+                <LinkButton
+                  href={methodsPath}
+                  size="compact-sm"
+                  variant="subtle"
+                >
+                  {t("showMethods")}
+                </LinkButton>
+              )}
+            </>
+          );
+        }}
+      </ReportEditorLayout>
     </Stack>
   );
 }
