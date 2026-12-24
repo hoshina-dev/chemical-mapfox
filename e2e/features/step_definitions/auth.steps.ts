@@ -86,12 +86,16 @@ Given(
 );
 
 Given("I am not signed in", async function (this: ChemFoxWorld) {
+  // Close the page first: a request still running on it (e.g. right after publishing)
+  // renews the session cookie when it returns, which would sign the old user back in.
+  await this.page.close();
   const cookies = await this.context.cookies();
   await this.context.clearCookies();
   const localeCookies = cookies.filter((cookie) => cookie.name === "NEXT_LOCALE");
   if (localeCookies.length > 0) {
     await this.context.addCookies(localeCookies);
   }
+  this.page = await this.context.newPage();
 });
 
 // --- login ---------------------------------------------------------------
