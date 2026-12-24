@@ -1,5 +1,8 @@
-import type { ExperimentTemplate, Question } from "@repo/forms";
+import type { ExperimentTemplate, FormDoc, Question } from "@repo/forms";
 import { describe, expect, it } from "vitest";
+
+import { compileDishCalculations } from "@/lib/builder";
+import { ACCREDITED_EXAMPLES, STANDARD_QUESTION_ID } from "@/lib/experiment/specialQuestions";
 
 import { inspectFormulas, standInValues } from "./formulas";
 
@@ -33,6 +36,71 @@ describe("inspectFormulas", () => {
     );
     expect(issues).toEqual([]);
   });
+
+  it("accepts math attributes, with number literals beside them", () => {
+    const issues = inspectFormulas(
+      template([mass], {
+        rounded: {
+          formula:
+            "math.copysign(math.floor(abs(values['mass']) * 10**1 + 0.5 + 1e-9) / 10**1, values['mass'])",
+        },
+        root: { formula: "math.sqrt(values['mass']) + math . pi" },
+      }),
+    );
+    expect(issues).toEqual([]);
+  });
+
+  it("still reports an unknown bare name next to an attribute", () => {
+    const issues = inspectFormulas(
+      template([mass], { bad: { formula: "math.floor(floor) + other.real + 1.\nsqrt" } }),
+    );
+    expect(issues.map((issue) => /uses '(\w+)'/.exec(issue.message)?.[1])).toEqual([
+      "floor",
+      "other",
+      "sqrt",
+    ]);
+  });
+
+  it.each([undefined, "excel", "half-even"] as const)(
+    "accepts a dish run with rounded rules as onboarding builds it (rounding: %s)",
+    (rounding) => {
+      const lab = {
+        name: "Lab",
+        questions: [
+          {
+            id: "dishes",
+            type: "repeatable-group",
+            label: "Dish",
+            config: { count: 3, questions: [{ id: "B", type: "number", label: "B" }] },
+          },
+        ],
+        dishRun: {
+          group: "dishes",
+          maxDishes: 3,
+          calculations: [{ name: "Wtr", expression: "B * 100" }],
+          rules: [{ target: "Wtr", label: "Wtr", limit: { kind: "absolute", value: 0.5 }, decimals: 1 }],
+          finals: ["Wtr"],
+          rounding,
+        },
+      } as FormDoc;
+      const { generated, issues } = compileDishCalculations(lab);
+      expect(issues).toEqual([]);
+      const standard: Question = {
+        id: STANDARD_QUESTION_ID,
+        type: "select-string",
+        label: "Standard",
+        config: { options: [{ label: "A", value: "A" }] },
+      };
+      const [range, byStandard] = ACCREDITED_EXAMPLES;
+      expect(
+        inspectFormulas({
+          clientForm: { name: "Client", questions: [standard] },
+          labForm: lab,
+          calculations: { ...generated, accredited: { formula: range }, by_standard: { formula: byStandard } },
+        }),
+      ).toEqual([]);
+    },
+  );
 
   it("accepts a repeatable child as a list and rejects the group id", () => {
     const group: Question = {

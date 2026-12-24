@@ -40,7 +40,7 @@ interface CalcRowProps {
   onDelete: () => void;
 }
 
-function CalcRow({
+export function CalcRow({
   isFirst,
   formula,
   onFormulaChange,

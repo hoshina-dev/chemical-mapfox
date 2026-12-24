@@ -1728,7 +1728,7 @@
           },
           "accredited": {
             "heading": "accredited",
-            "body": "A method's calculation named accredited, returning true or false: whether the result is within the accredited range. When it is false, the report prints NA after the method's name; true, or no such calculation, prints none. Write the accredited range from the scope of accreditation into it, comparing the result the report prints:\n\nIt may also check the standard, when only some of the method's standards are accredited:"
+            "body": "A method's calculation named accredited, returning true or false: whether the result is within the accredited range. When it is false, the report prints NA after the method's name; true, or no such calculation, prints none. Write the accredited range from the scope of accreditation into it, comparing the result the report prints. For total moisture accredited from 1.0 to 30.0 %, where final_Wtr is the reported result of a dish run (None until a pair of dishes agrees, so it is not marked NA early):\n\nIt may also check the standard, when only some of the method's standards are accredited:"
           }
         },
         "example": {

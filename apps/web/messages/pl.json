@@ -1728,7 +1728,7 @@
           },
           "accredited": {
             "heading": "accredited",
-            "body": "Obliczenie metody o nazwie accredited, zwracające true lub false: czy wynik mieści się w zakresie akredytacji. Gdy to false, sprawozdanie drukuje NA po nazwie metody; true albo brak takiego obliczenia nie drukuje nic. Wpisz w nie zakres z zakresu akredytacji, porównując wynik drukowany w sprawozdaniu:\n\nMoże też sprawdzać normę, gdy tylko część norm metody jest akredytowana:"
+            "body": "Obliczenie metody o nazwie accredited, zwracające true lub false: czy wynik mieści się w zakresie akredytacji. Gdy to false, sprawozdanie drukuje NA po nazwie metody; true albo brak takiego obliczenia nie drukuje nic. Wpisz w nie zakres z zakresu akredytacji, porównując wynik drukowany w sprawozdaniu. Dla wilgoci całkowitej akredytowanej w zakresie od 1.0 do 30.0 %, gdzie final_Wtr to raportowany wynik oznaczenia na naczynkach (None, dopóki żadna para naczynek nie jest zgodna, więc NA nie pojawia się przedwcześnie):\n\nMoże też sprawdzać normę, gdy tylko część norm metody jest akredytowana:"
           }
         },
         "example": {
