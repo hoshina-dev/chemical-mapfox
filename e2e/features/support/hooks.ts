@@ -61,10 +61,10 @@ Before(async function (this: ChemFoxWorld) {
       url: runtime.baseUrl,
     },
   ]);
+  this.contexts.push(this.context);
   this.page = await this.context.newPage();
 });
 
 After(async function (this: ChemFoxWorld) {
-  await this.page?.close();
-  await this.context?.close();
+  for (const context of this.contexts) await context.close();
 });

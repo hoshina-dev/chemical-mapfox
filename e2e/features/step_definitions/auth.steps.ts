@@ -86,16 +86,9 @@ Given(
 );
 
 Given("I am not signed in", async function (this: ChemFoxWorld) {
-  // Close the page first: a request still running on it (e.g. right after publishing)
-  // renews the session cookie when it returns, which would sign the old user back in.
-  await this.page.close();
-  const cookies = await this.context.cookies();
-  await this.context.clearCookies();
-  const localeCookies = cookies.filter((cookie) => cookie.name === "NEXT_LOCALE");
-  if (localeCookies.length > 0) {
-    await this.context.addCookies(localeCookies);
-  }
-  this.page = await this.context.newPage();
+  // A new signed-out window. Signed-in users keep theirs: nobody is logged out, so a
+  // late response from their page can't sign anyone back in here.
+  await this.newSession();
 });
 
 // --- login ---------------------------------------------------------------
@@ -110,11 +103,21 @@ When(
 Given(
   "I am signed in as {string} with password {string}",
   async function (this: ChemFoxWorld, email: string, password: string) {
+    // Each user has their own session, signed in once: coming back to a user
+    // switches to their window instead of logging in again.
+    const own = this.sessions.get(email);
+    if (own) {
+      this.context = own.context;
+      this.page = own.page;
+      return;
+    }
+    if (this.signedIn) await this.newSession();
     await fillSignIn(this, email, password);
     // Wait until the redirect away from the login page lands somewhere.
     await this.page.waitForURL((url) => new URL(url).pathname !== "/login", {
       timeout: 30_000,
     });
+    this.sessions.set(email, { context: this.context, page: this.page });
   },
 );
 
