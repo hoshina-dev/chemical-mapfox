@@ -86,20 +86,9 @@ Given(
 );
 
 Given("I am not signed in", async function (this: ChemFoxWorld) {
-  // A fresh browser context, not cleared cookies: a request still running on the old
-  // page (e.g. right after publishing) renews the session cookie when it returns, even
-  // after clearCookies(), and would sign the old user back in. A new context has its
-  // own cookie jar. Only the language choice carries over.
-  const old = this.context;
-  const localeCookies = (await old.cookies()).filter((cookie) => cookie.name === "NEXT_LOCALE");
-  const browser = old.browser();
-  if (!browser) throw new Error("no browser for a fresh context");
-  this.context = await browser.newContext();
-  if (localeCookies.length > 0) {
-    await this.context.addCookies(localeCookies);
-  }
-  this.page = await this.context.newPage();
-  await old.close();
+  // A new signed-out window. Signed-in users keep theirs: nobody is logged out, so a
+  // late response from their page can't sign anyone back in here.
+  await this.newSession();
 });
 
 // --- login ---------------------------------------------------------------
@@ -114,11 +103,21 @@ When(
 Given(
   "I am signed in as {string} with password {string}",
   async function (this: ChemFoxWorld, email: string, password: string) {
+    // Each user has their own session, signed in once: coming back to a user
+    // switches to their window instead of logging in again.
+    const own = this.sessions.get(email);
+    if (own) {
+      this.context = own.context;
+      this.page = own.page;
+      return;
+    }
+    if (this.signedIn) await this.newSession();
     await fillSignIn(this, email, password);
     // Wait until the redirect away from the login page lands somewhere.
     await this.page.waitForURL((url) => new URL(url).pathname !== "/login", {
       timeout: 30_000,
     });
+    this.sessions.set(email, { context: this.context, page: this.page });
   },
 );
 
