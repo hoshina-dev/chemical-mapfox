@@ -325,16 +325,16 @@
       "docs": "Dokumentacja"
     },
     "listing": {
-      "breadcrumb": "Moje eksperymenty",
-      "title": "Moje eksperymenty",
+      "breadcrumb": "Moje Badania",
+      "title": "Moje Badania",
       "subtitle": "Wszystkie zamówione eksperymenty, pogrupowane według etapu w procesie laboratorium. Otwórz dowolny, aby zobaczyć szczegóły.",
-      "requestButton": "Zamów eksperyment",
+      "requestButton": "Zamów badanie",
       "loadErrorTitle": "Nie udało się załadować Twoich eksperymentów",
       "loadErrorFallback": "Nie udało się załadować eksperymentów."
     },
     "board": {
       "emptyMessage": "Nie zamówiłeś jeszcze żadnych eksperymentów.",
-      "emptyCta": "Zamów swój pierwszy eksperyment",
+      "emptyCta": "Zamów pierwsze badanie",
       "searchPlaceholder": "Szukaj eksperymentu lub identyfikatora kontekstu…",
       "searchAriaLabel": "Szukaj eksperymentów",
       "experimentCount": "{visible} z {total, plural, one {# eksperyment} few {# eksperymenty} many {# eksperymentów} other {# eksperymentów}}",
