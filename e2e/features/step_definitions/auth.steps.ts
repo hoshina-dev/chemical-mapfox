@@ -86,16 +86,20 @@ Given(
 );
 
 Given("I am not signed in", async function (this: ChemFoxWorld) {
-  // Close the page first: a request still running on it (e.g. right after publishing)
-  // renews the session cookie when it returns, which would sign the old user back in.
-  await this.page.close();
-  const cookies = await this.context.cookies();
-  await this.context.clearCookies();
-  const localeCookies = cookies.filter((cookie) => cookie.name === "NEXT_LOCALE");
+  // A fresh browser context, not cleared cookies: a request still running on the old
+  // page (e.g. right after publishing) renews the session cookie when it returns, even
+  // after clearCookies(), and would sign the old user back in. A new context has its
+  // own cookie jar. Only the language choice carries over.
+  const old = this.context;
+  const localeCookies = (await old.cookies()).filter((cookie) => cookie.name === "NEXT_LOCALE");
+  const browser = old.browser();
+  if (!browser) throw new Error("no browser for a fresh context");
+  this.context = await browser.newContext();
   if (localeCookies.length > 0) {
     await this.context.addCookies(localeCookies);
   }
   this.page = await this.context.newPage();
+  await old.close();
 });
 
 // --- login ---------------------------------------------------------------
