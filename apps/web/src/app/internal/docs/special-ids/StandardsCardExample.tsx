@@ -1,14 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { ReportStandardsCard } from "@/components/internal/ReportStandardsCard";
 
-/** The report page's own Standards card: the client chose ISO 19579:2006, staff can change or clear it. */
+/** The report page's own Standards card: the client chose ISO 19579:2006, shown read-only. */
 export function StandardsCardExample() {
   const t = useTranslations("docs.staff.specialIds.example");
-  const [values, setValues] = useState<Record<string, string>>({ sulfur: "ISO 19579:2006" });
   return (
     <ReportStandardsCard
       methods={[
@@ -19,8 +17,8 @@ export function StandardsCardExample() {
           clientChoice: "ISO 19579:2006",
         },
       ]}
-      values={values}
-      onChange={(id, value) => setValues((v) => ({ ...v, [id]: value }))}
+      values={{ sulfur: "ISO 19579:2006" }}
+      onChange={() => {}}
     />
   );
 }

@@ -125,7 +125,8 @@ function assignedNames(code: string): Set<string> {
 
 function referencedNames(code: string): Set<string> {
   const names = new Set<string>();
-  for (const match of code.matchAll(/\b[A-Za-z_][A-Za-z0-9_]*\b/g)) {
+  // A name after a dot is an attribute (math.floor), not a name of its own.
+  for (const match of code.matchAll(/(?<!\.[ \t]*)\b[A-Za-z_][A-Za-z0-9_]*\b/g)) {
     names.add(match[0]);
   }
   return names;

@@ -1086,6 +1086,10 @@ describe("docs tools", () => {
     expect(dishRuns).toContain("final_loss");
     expect(dishRuns).toContain("If the workbook averages already-rounded readings");
 
+    const special = textOf(await call("read_doc", { id: "staff/special-ids" }));
+    expect(special).toContain("```python\nfinal_Wtr is None or 1.0 <= final_Wtr <= 30.0\n```");
+    expect(special).toContain("values['standard'] == 'PN-G-04611:2020-06 pkt. 4.4.3'");
+
     const missing = await call("read_doc", { id: "nope" });
     expect(missing.isError).toBe(true);
   });

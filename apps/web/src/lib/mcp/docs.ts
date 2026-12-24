@@ -6,6 +6,7 @@ import { type AbstractIntlMessages, createTranslator } from "next-intl";
 import en from "@/../messages/en.json";
 import { CLIENT_DOC_GUIDES, type DocsNavItem, STAFF_DOC_GUIDES } from "@/lib/docs/nav";
 import { staffComponentsPath, staffDocsPath } from "@/lib/docs/routes";
+import { ACCREDITED_EXAMPLES } from "@/lib/experiment/specialQuestions";
 import {
   CATALOGUE_LEVELS,
   catalogueLevel,
@@ -104,11 +105,24 @@ export function listDocs(): DocSummary[] {
   ];
 }
 
+/** Formulas the site shows after a section's paragraphs, in order; the messages hold only prose. */
+const SECTION_EXAMPLES: Record<string, readonly string[]> = {
+  "staff.specialIds.sections.accredited": ACCREDITED_EXAMPLES,
+};
+
+function withExamples(body: string, examples: readonly string[] = []): string {
+  return body
+    .split(/\n\n+/)
+    .map((paragraph, i) => (examples[i] ? `${paragraph}\n\n\`\`\`python\n${examples[i]}\n\`\`\`` : paragraph))
+    .join("\n\n");
+}
+
 function renderGuide(audience: "staff" | "client", key: string): string {
   const ns = `${audience}.${key}`;
   const lines = [`# ${t(`${ns}.title`)}`, "", t(`${ns}.subtitle`)];
   for (const [section, { steps }] of Object.entries(raw[audience][key]!.sections)) {
-    lines.push("", `## ${t(`${ns}.sections.${section}.heading`)}`, "", t(`${ns}.sections.${section}.body`));
+    const body = withExamples(t(`${ns}.sections.${section}.body`), SECTION_EXAMPLES[`${ns}.sections.${section}`]);
+    lines.push("", `## ${t(`${ns}.sections.${section}.heading`)}`, "", body);
     if (steps) lines.push("", ...steps.map((step, i) => `${i + 1}. ${step}`));
   }
   return lines.join("\n");

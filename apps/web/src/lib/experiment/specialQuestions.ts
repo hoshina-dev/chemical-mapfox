@@ -13,6 +13,15 @@ export const ACCREDITED_CALCULATION = "accredited";
 export const isAccreditedCalculation = (name: string | null | undefined) =>
   name?.trim() === ACCREDITED_CALCULATION;
 
+/**
+ * The docs' `accredited` formulas (total moisture, 1.0-30.0 %), one after each paragraph of
+ * the special-ids section: on the page, and in the text the AI assistant reads.
+ */
+export const ACCREDITED_EXAMPLES = [
+  "final_Wtr is None or 1.0 <= final_Wtr <= 30.0",
+  "final_Wtr is None or (values['standard'] == 'PN-G-04611:2020-06 pkt. 4.4.3' and 1.0 <= final_Wtr <= 30.0)",
+] as const;
+
 /** The standard the client asks a method to be tested by. */
 export const STANDARD_QUESTION_ID = "standard";
 

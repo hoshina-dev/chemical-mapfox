@@ -1,7 +1,10 @@
-import { Code, Stack, Text, Title } from "@mantine/core";
+import { Stack, Text, Title } from "@mantine/core";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { ACCREDITED_EXAMPLES } from "@/lib/experiment/specialQuestions";
+
+import { AccreditedCalculationExample } from "./AccreditedCalculationExample";
 import { StandardQuestionExample } from "./StandardQuestionExample";
 import { StandardsCardExample } from "./StandardsCardExample";
 
@@ -25,7 +28,8 @@ function SpecialId({
       {body.split(/\n\n+/).map((paragraph, i) => (
         <Stack key={paragraph.slice(0, 48)} gap="sm">
           <Text>{paragraph}</Text>
-          {examples[i]}
+          {/* Examples are for showing, not trying: no clicking, focusing or typing in them. */}
+          {examples[i] && <div inert>{examples[i]}</div>}
         </Stack>
       ))}
     </Stack>
@@ -59,16 +63,9 @@ export default async function StaffDocsSpecialIdsPage() {
         <SpecialId
           heading={t("sections.accredited.heading")}
           body={t("sections.accredited.body")}
-          examples={[
-            <Code key="range" block>
-              {"0.10 <= siarka_analityczna <= 2.50"}
-            </Code>,
-            <Code key="standard" block>
-              {
-                "values['standard'] in ('PN-G-04584:2001', 'ISO 19579:2006') and 0.10 <= siarka_analityczna <= 2.50"
-              }
-            </Code>,
-          ]}
+          examples={ACCREDITED_EXAMPLES.map((formula) => (
+            <AccreditedCalculationExample key={formula} formula={formula} />
+          ))}
         />
       </Stack>
     </Stack>
